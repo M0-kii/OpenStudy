@@ -14,21 +14,35 @@ fn parse_action(action: &str) -> Option<Action> {
     }
 }
 
+#[cfg(any(test, target_os = "macos"))]
+fn mac_key_code(action: Action) -> &'static str {
+    match action {
+        Action::PlayPause => "16",
+        Action::Next => "17",
+        Action::Previous => "18",
+    }
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn linux_keys(action: Action) -> (&'static str, &'static str) {
+    match action {
+        Action::PlayPause => ("XF86AudioPlay", "164"),
+        Action::Next => ("XF86AudioNext", "163"),
+        Action::Previous => ("XF86AudioPrev", "165"),
+    }
+}
+
 #[tauri::command]
 pub fn media_control(action: &str) -> Result<(), String> {
     let action = parse_action(action).ok_or("Unknown media action.")?;
-    #[cfg(windows)]
-    return windows_keys(action);
-    #[cfg(target_os = "macos")]
-    return apple_script(action);
-    #[cfg(target_os = "linux")]
-    return mpris(action);
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+    return global_keys(action);
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     Err("Media control is unavailable on this system.".into())
 }
 
 #[cfg(windows)]
-fn windows_keys(action: Action) -> Result<(), String> {
+fn global_keys(action: Action) -> Result<(), String> {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         keybd_event, KEYEVENTF_KEYUP, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE,
         VK_MEDIA_PREV_TRACK,
@@ -46,58 +60,51 @@ fn windows_keys(action: Action) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
-fn apple_script(action: Action) -> Result<(), String> {
+fn global_keys(action: Action) -> Result<(), String> {
     use std::process::Command;
-    let command = match action {
-        Action::PlayPause => "playpause",
-        Action::Next => "next track",
-        Action::Previous => "previous track",
-    };
-    let script = format!("tell application \"Spotify\" to {command}");
+    let script = format!(
+        "tell application \"System Events\" to key code {}",
+        mac_key_code(action)
+    );
     if Command::new("osascript")
         .args(["-e", &script])
         .status()
         .map_err(|error| error.to_string())?
         .success()
     {
-        Ok(())
-    } else {
-        Err("Could not control Spotify. Allow automation access in System Settings.".into())
+        return Ok(());
     }
+    // macOS only allows synthetic keys after Accessibility access is granted.
+    let _ = Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        .status();
+    Err("Allow OpenStudy to control your computer in Accessibility settings, then try again.".into())
 }
 
 #[cfg(target_os = "linux")]
-fn mpris(action: Action) -> Result<(), String> {
+fn global_keys(action: Action) -> Result<(), String> {
     use std::process::Command;
-    let (playerctl, method) = match action {
-        Action::PlayPause => ("play-pause", "PlayPause"),
-        Action::Next => ("next", "Next"),
-        Action::Previous => ("previous", "Previous"),
-    };
-    if Command::new("playerctl")
-        .arg(playerctl)
+    let (xdotool, ydotool) = linux_keys(action);
+    if Command::new("xdotool")
+        .args(["key", xdotool])
         .status()
         .map(|status| status.success())
         .unwrap_or(false)
     {
         return Ok(());
     }
-    let member = format!("org.mpris.MediaPlayer2.Player.{method}");
-    let status = Command::new("dbus-send")
-        .args([
-            "--session",
-            "--dest=org.mpris.MediaPlayer2.spotify",
-            "--type=method_call",
-            "/org/mpris/MediaPlayer2",
-            member.as_str(),
-        ])
+    // Wayland needs ydotool, whose daemon needs access to /dev/uinput.
+    let press = format!("{ydotool}:1");
+    let release = format!("{ydotool}:0");
+    if Command::new("ydotool")
+        .args(["key", &press, &release])
         .status()
-        .map_err(|error| error.to_string())?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err("No music player responded. Start Spotify or install playerctl.".into())
+        .map(|status| status.success())
+        .unwrap_or(false)
+    {
+        return Ok(());
     }
+    Err("OpenStudy needs xdotool (X11), or ydotool with uinput access (Wayland), to send media keys.".into())
 }
 
 #[cfg(test)]
@@ -110,5 +117,15 @@ mod tests {
         assert!(matches!(parse_action("next"), Some(Action::Next)));
         assert!(matches!(parse_action("previous"), Some(Action::Previous)));
         assert!(parse_action("stop").is_none());
+    }
+
+    #[test]
+    fn maps_actions_to_global_key_codes() {
+        assert_eq!(mac_key_code(Action::PlayPause), "16");
+        assert_eq!(mac_key_code(Action::Next), "17");
+        assert_eq!(mac_key_code(Action::Previous), "18");
+        assert_eq!(linux_keys(Action::PlayPause), ("XF86AudioPlay", "164"));
+        assert_eq!(linux_keys(Action::Next), ("XF86AudioNext", "163"));
+        assert_eq!(linux_keys(Action::Previous), ("XF86AudioPrev", "165"));
     }
 }

@@ -131,6 +131,7 @@ let reading: ReaderState | undefined;
 let timer: StudyTimer | undefined;
 let screen: Screen = 'launcher';
 let settingsReturn: 'launcher' | 'break' = 'launcher';
+let progressReturn: 'launcher' | 'break' = 'launcher';
 let settings = loadSettings();
 let busy = false;
 let readerBusy = false;
@@ -245,6 +246,7 @@ function syncControls(): void {
   button('take-break').disabled = busy;
   button('end-session').disabled = busy;
   for (const command of windowCommands) {
+    if (command.dataset.command === 'shortcuts') continue;
     const source = button(command.dataset.command!);
     command.disabled = source.disabled;
     const current = source.getAttribute('aria-current');
@@ -1609,12 +1611,13 @@ button('open-settings').addEventListener('click', () => {
 button('close-settings').addEventListener('click', returnFromSettings);
 button('nav-progress').addEventListener('click', () => {
   if (busy || screen === 'reader') return;
+  progressReturn = screen === 'settings' ? settingsReturn : screen === 'break' ? 'break' : 'launcher';
   setScreen('progress');
   element('progress-heading').focus();
 });
 button('nav-library').addEventListener('click', () => {
   if (busy || screen === 'reader') return;
-  const target = screen === 'settings' ? settingsReturn : screen;
+  const target = screen === 'settings' ? settingsReturn : screen === 'progress' ? progressReturn : screen;
   setScreen(target);
   element(target === 'break' ? 'resume-session' : 'workspace-title').focus();
 });
@@ -1793,7 +1796,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'Escape' && screen === 'progress') {
     event.preventDefault();
-    setScreen('launcher');
+    setScreen(progressReturn);
   }
   if (event.key.toLowerCase() === 'o' && (event.ctrlKey || event.metaKey) && screen === 'launcher') {
     event.preventDefault();

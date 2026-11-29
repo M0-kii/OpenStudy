@@ -1,13 +1,15 @@
 import {
   createIcons, BatteryLow, ChartColumn, ChevronLeft, ChevronRight, Copy, Ellipsis, FileText, FolderOpen, Keyboard, Link2, List, LogOut, Minus,
-  NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Plus, Search, Settings2, SlidersHorizontal, Square, Star, X,
+  NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Play, Plus, Search, Settings2, SkipBack, SkipForward,
+  SlidersHorizontal, Square, Star, X,
 } from 'lucide';
 
 export function drawIcons(): void {
   createIcons({
     icons: {
       BatteryLow, ChevronLeft, ChevronRight, Copy, Ellipsis, FileText, FolderOpen, Keyboard, Link2, List, LogOut, Minus,
-      NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Plus, Search, Settings2, SlidersHorizontal, Square, Star, X,
+      NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Play, Plus, Search, Settings2, SkipBack, SkipForward,
+      SlidersHorizontal, Square, Star, X,
     },
   });
 }

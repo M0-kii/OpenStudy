@@ -5,6 +5,7 @@ import type { BatteryStatus } from './battery';
 export type Selection = { name: string; path: string };
 export type DocumentSelection = Selection & { bytes: ArrayBuffer };
 export type Platform = 'windows' | 'macos' | 'linux' | 'browser';
+export type MediaAction = 'play_pause' | 'next' | 'previous';
 const maxDocumentBytes = 256 * 1024 * 1024;
 
 export function platform(): Platform {
@@ -18,6 +19,7 @@ export interface Desktop {
   pickDocument(): Promise<DocumentSelection | null>;
   readDocument(path: string): Promise<ArrayBuffer>;
   forgetDocument(path: string): Promise<void>;
+  mediaControl(action: MediaAction): Promise<void>;
   cacheDocument(path: string, file: File): Promise<void>;
   readOnlinePdf(url: string, signal?: AbortSignal): Promise<ArrayBuffer>;
   setFullscreen(value: boolean, blockAppSwitching?: boolean): Promise<void>;
@@ -174,6 +176,7 @@ const native: Desktop = {
   },
   readDocument: readNativeDocument,
   forgetDocument: (path) => invoke('forget_document', { path }),
+  mediaControl: (action) => invoke('media_control', { action }),
   async cacheDocument() {},
   readOnlinePdf: downloadNativePdf,
   setFullscreen(fullscreen, blockAppSwitching = false) {
@@ -208,6 +211,7 @@ const browser: Desktop = {
     await browserFile(path, file);
   },
   forgetDocument: forgetBrowserFile,
+  async mediaControl() {},
   readOnlinePdf: downloadPdf,
   async setFullscreen(value) {
     if (value && !document.fullscreenElement && document.fullscreenEnabled && navigator.userActivation.isActive) {

@@ -574,6 +574,7 @@ body:has(.reader:not([hidden])) .window-bar { display: none; }
 .break-title { margin-top: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .break-location { margin-top: 3px; color: var(--muted); }
 .break-actions { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
+.break-music { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
 
 dialog {
   width: min(470px, calc(100% - 34px));

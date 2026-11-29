@@ -3,7 +3,7 @@ import './style.css';
 import './bars.css';
 import { playChime, primeAlarm } from './alarm';
 import { batteryAlertLevel } from './battery';
-import { desktop, platform, type DocumentSelection } from './desktop';
+import { desktop, platform, type DocumentSelection, type MediaAction } from './desktop';
 import { setHighlights, highlightColors, type SavedHighlight } from './highlights.ts';
 import { addReading, lastDays, loadHistory, normalizeHistory, saveHistory } from './history.ts';
 import { loadLibrary, normalizeLibrary, recoverLibrary, reconnectDocument, saveLibrary, takeLibraryWarning, type SavedDocument } from './library';
@@ -104,6 +104,10 @@ if (os === 'macos') {
   element('shortcut-palette').textContent = '⌘K';
 }
 drawIcons();
+for (const control of document.querySelectorAll<HTMLButtonElement>('[data-music]')) {
+  control.addEventListener('click', () => void runMusic(control.dataset.music as MediaAction));
+  if (os === 'browser') control.hidden = true;
+}
 
 const controls: SettingsControls = {
   defaultMinutes, timerSelect, showCountdown, themeSelect, accentSelect, paperSelect, motionSelect,
@@ -1180,6 +1184,15 @@ button('close-shortcuts').addEventListener('click', () => shortcutsDialog.close(
 
 interface PaletteCommand { label: string; hint?: string; run(): void; }
 
+async function runMusic(action: MediaAction): Promise<void> {
+  try {
+    await desktop.mediaControl(action);
+  } catch (error) {
+    const node = screen === 'reader' ? readerError : screen === 'break' ? breakError : launcherError;
+    showError(node, error instanceof Error ? error.message : 'Could not control music.');
+  }
+}
+
 function paletteCommands(): PaletteCommand[] {
   const mod = os === 'macos' ? '⌘' : 'Ctrl+';
   const commands: PaletteCommand[] = [
@@ -1189,6 +1202,9 @@ function paletteCommands(): PaletteCommand[] {
     { label: 'Progress', run: () => setScreen('progress') },
     { label: 'Settings', run: () => setScreen('settings') },
     { label: 'Keyboard shortcuts', hint: '?', run: showShortcuts },
+    { label: 'Play or pause music', run: () => void runMusic('play_pause') },
+    { label: 'Next track', run: () => void runMusic('next') },
+    { label: 'Previous track', run: () => void runMusic('previous') },
   ];
   if (screen === 'reader') {
     commands.push(

@@ -170,6 +170,11 @@
                   <button type="button" class="icon-button highlight-button" data-highlight="slate" title="Highlight in slate" aria-label="Highlight in slate"><span class="highlight-dot" data-highlight="slate"></span></button>
                   <button type="button" id="review-notes" class="icon-button" title="Look up later" aria-label="Look up later"><i class="icon" data-lucide="notebook-pen" aria-hidden="true"></i></button>
                 </div>
+                <div class="control-group music-controls" role="group" aria-label="Music controls">
+                  <button type="button" class="icon-button" data-music="previous" title="Previous track" aria-label="Previous track"><i class="icon" data-lucide="skip-back" aria-hidden="true"></i></button>
+                  <button type="button" class="icon-button" data-music="play_pause" title="Play or pause music" aria-label="Play or pause music"><i class="icon" data-lucide="play" aria-hidden="true"></i></button>
+                  <button type="button" class="icon-button" data-music="next" title="Next track" aria-label="Next track"><i class="icon" data-lucide="skip-forward" aria-hidden="true"></i></button>
+                </div>
                 <button type="button" id="reader-options" class="icon-button" title="Reading options" aria-label="Reading options"><i class="icon" data-lucide="sliders-horizontal" aria-hidden="true"></i></button>
               </div>
             </header>
@@ -244,6 +249,11 @@
               <button type="button" id="resume-session" class="button button-primary">Resume studying</button>
               <button type="button" id="break-review-notes" class="quiet-button">Look up later</button>
               <button type="button" id="end-from-break" class="quiet-button">End session</button>
+            </div>
+            <div class="break-music" role="group" aria-label="Music controls">
+              <button type="button" class="icon-button" data-music="previous" title="Previous track" aria-label="Previous track"><i class="icon" data-lucide="skip-back" aria-hidden="true"></i></button>
+              <button type="button" class="icon-button" data-music="play_pause" title="Play or pause music" aria-label="Play or pause music"><i class="icon" data-lucide="play" aria-hidden="true"></i></button>
+              <button type="button" class="icon-button" data-music="next" title="Next track" aria-label="Next track"><i class="icon" data-lucide="skip-forward" aria-hidden="true"></i></button>
             </div>
             <p id="break-error" class="form-error" role="alert" hidden></p>
           </div>

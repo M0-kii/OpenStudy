@@ -14,6 +14,7 @@ use tauri::{ipc::Response, AppHandle, Manager, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 mod battery;
+mod media;
 mod online_pdf;
 #[cfg(windows)]
 mod switch_guard;
@@ -247,6 +248,7 @@ fn main() {
             online_pdf::cancel_online_pdf,
             open_notification_settings,
             battery::get_battery_status,
+            media::media_control,
             set_study_fullscreen
         ])
         .run(tauri::generate_context!())

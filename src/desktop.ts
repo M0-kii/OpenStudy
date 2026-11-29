@@ -17,6 +17,7 @@ export function platform(): Platform {
 export interface Desktop {
   pickDocument(): Promise<DocumentSelection | null>;
   readDocument(path: string): Promise<ArrayBuffer>;
+  forgetDocument(path: string): Promise<void>;
   cacheDocument(path: string, file: File): Promise<void>;
   readOnlinePdf(url: string, signal?: AbortSignal): Promise<ArrayBuffer>;
   setFullscreen(value: boolean, blockAppSwitching?: boolean): Promise<void>;
@@ -53,13 +54,31 @@ function chooseBrowserFile(): Promise<File | null> {
   });
 }
 
-async function browserFile(path: string, file?: File): Promise<File | undefined> {
-  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+function openDocumentDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
     const request = indexedDB.open('openstudy-preview', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('documents');
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+async function forgetBrowserFile(path: string): Promise<void> {
+  const database = await openDocumentDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('documents', 'readwrite');
+      transaction.objectStore('documents').delete(path);
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    database.close();
+  }
+}
+
+async function browserFile(path: string, file?: File): Promise<File | undefined> {
+  const database = await openDocumentDatabase();
   try {
     return await new Promise<File | undefined>((resolve, reject) => {
       const transaction = database.transaction('documents', file ? 'readwrite' : 'readonly');
@@ -154,6 +173,7 @@ const native: Desktop = {
     return selected && { ...selected, bytes: await readNativeDocument(selected.path) };
   },
   readDocument: readNativeDocument,
+  forgetDocument: (path) => invoke('forget_document', { path }),
   async cacheDocument() {},
   readOnlinePdf: downloadNativePdf,
   setFullscreen(fullscreen, blockAppSwitching = false) {
@@ -187,6 +207,7 @@ const browser: Desktop = {
   async cacheDocument(path, file) {
     await browserFile(path, file);
   },
+  forgetDocument: forgetBrowserFile,
   readOnlinePdf: downloadPdf,
   async setFullscreen(value) {
     if (value && !document.fullscreenElement && document.fullscreenEnabled && navigator.userActivation.isActive) {

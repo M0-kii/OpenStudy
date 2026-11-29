@@ -45,9 +45,13 @@ export function applyHighlights(root: Element, view: Window): void {
       if (item.color !== color) continue;
       const pattern = findPattern(item.text);
       if (!pattern) continue;
+      // shortcut: cap marks per color; a common phrase in a long book would otherwise create thousands of ranges.
+      let marked = 0;
       for (const match of textMatches(index.text, pattern)) {
         const range = matchRange(index, match);
-        if (range) marks.add(range);
+        if (!range) continue;
+        marks.add(range);
+        if (++marked >= 200) break;
       }
     }
     target.CSS.highlights.set(`openstudy-${color}`, marks);

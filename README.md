@@ -6,7 +6,7 @@ OpenStudy is a desktop reading space for PDFs, EPUBs, and Markdown files. Open a
 - Move the pointer to the top edge to reveal the reading toolbar. Pin **Contents** beside the document or use **Ctrl+F** (**⌘F** on Mac) to find text and move between matches.
 - PDFs start at **Fit page** in paged mode and **Fit width** in continuous mode. Open **Reading options** to change the fit, or use **+** and **−** to set your own zoom. Each PDF remembers its layout.
 - Open **Session controls** at the bottom right to take a break or end the session. **Esc** leaves reading mode and pauses the optional timer when menus are closed.
-- **Look up later** saves a note with a link to the current reading position.
+- **Look up later** saves a note with a link to the current reading position. **Forget this document** in the command palette removes a document from the library and revokes its file access.
 - Progress, notes, and PDF links stay on your device. PDFs opened from links need a connection when reopened.
 
 ## Downloads

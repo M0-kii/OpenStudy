@@ -167,7 +167,7 @@ function accrueReading(now = performance.now()): void {
   const seconds = Math.floor(readingRemainder);
   if (!seconds) return;
   readingRemainder -= seconds;
-  history = addReading(history, seconds, selection?.document.title ?? 'Unknown');
+  history = addReading(history, seconds, selection?.document.path ?? 'Unknown');
   try {
     saveHistory(history);
   } catch (error) {
@@ -451,6 +451,33 @@ async function selectDocument(
         ? initiator : openSourceToggle;
       restore.focus();
     }
+  }
+}
+
+async function forgetDocument(entry: SavedDocument): Promise<void> {
+  if (busy || activeSession() || !library.includes(entry)) return;
+  setBusy(true);
+  showError(launcherError);
+  try {
+    await desktop.forgetDocument(entry.path);
+    library = library.filter((other) => other !== entry);
+    saveLibrary(library);
+    if (selection?.document === entry) {
+      selection = undefined;
+      selectedDocument.hidden = true;
+      clearPreview();
+    }
+    if (lastDocument === entry || replacementLink === entry || missingDocument === entry) {
+      lastDocument = replacementLink = missingDocument = undefined;
+      reconnectButton.hidden = retryOnlineButton.hidden = true;
+      retryOnline = undefined;
+    }
+    if (notesDialog.open && notesEntry === entry) notesDialog.close();
+    renderLibrary();
+  } catch (error) {
+    showError(launcherError, error instanceof Error ? error.message : 'Could not remove this document.');
+  } finally {
+    setBusy(false);
   }
 }
 
@@ -883,7 +910,7 @@ function showNotes(entry = selection?.document): void {
     const row = document.createElement('li');
     const text = document.createElement('p');
     text.textContent = highlight.text;
-    row.append(text, jumpButton(highlight.position, highlight.color));
+    row.append(text, jumpButton(highlight.position, 'highlight'));
     highlightList.append(row);
   }
 
@@ -921,10 +948,13 @@ function renderProgress(): void {
   }
   const list = element('progress-documents');
   list.replaceChildren();
+  // shortcut: older entries are keyed by title; the fallback keeps those minutes visible without a migration.
+  const documentTitle = (key: string) => library.find((entry) => entry.path === key)?.title
+    ?? key.split(/[\\/]/).pop() ?? key;
   for (const [name, seconds] of [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12)) {
     const row = document.createElement('li');
     const title = document.createElement('span');
-    title.textContent = name;
+    title.textContent = documentTitle(name);
     const time = document.createElement('span');
     time.textContent = `${Math.round(seconds / 60)} min`;
     row.append(title, time);
@@ -1178,6 +1208,8 @@ function paletteCommands(): PaletteCommand[] {
     for (const entry of library.slice(0, 8)) {
       commands.push({ label: entry.title, hint: `Recent · ${kindLabel(entry.kind)}`, run: () => void openRecent(entry) });
     }
+    const current = selection?.document;
+    if (current) commands.push({ label: `Forget ${current.title}`, hint: 'Remove from library', run: () => void forgetDocument(current) });
   }
   return commands;
 }

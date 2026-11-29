@@ -3,7 +3,7 @@ use futures_util::future::{AbortHandle, AbortRegistration, Abortable};
 use reqwest::{header, redirect, Client, Url};
 use std::{
     net::{IpAddr, SocketAddr, ToSocketAddrs},
-    sync::Mutex,
+    sync::{mpsc, Mutex},
     time::Duration,
 };
 use tauri::{ipc::Response, Manager, Resource, ResourceId, WebviewWindow};
@@ -61,20 +61,48 @@ fn global_ip(ip: IpAddr) -> bool {
     }
 }
 
-fn public_host(url: &Url) -> Option<SocketAddr> {
+fn host_port(url: &Url) -> Option<(String, u16)> {
     let host = url.host_str()?;
-    let host = host.trim_start_matches('[').trim_end_matches(']');
     let port = url
         .port_or_known_default()
         .unwrap_or(if url.scheme() == "https" { 443 } else { 80 });
-    if let Ok(ip) = host.parse::<IpAddr>() {
-        return global_ip(ip).then_some(SocketAddr::new(ip, port));
+    Some((host.trim_start_matches('[').trim_end_matches(']').to_owned(), port))
+}
+
+fn literal_address(host: &str, port: u16) -> Option<SocketAddr> {
+    host.parse::<IpAddr>()
+        .ok()
+        .and_then(|ip| global_ip(ip).then_some(SocketAddr::new(ip, port)))
+}
+
+fn resolve_public(host: String, port: u16) -> Option<SocketAddr> {
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let addresses = (host, port).to_socket_addrs().ok();
+        let _ = sender.send(addresses);
+    });
+    match receiver.recv_timeout(Duration::from_secs(5)) {
+        Ok(Some(addresses)) => addresses.into_iter().find(|address| global_ip(address.ip())),
+        _ => None,
+    }
+}
+
+fn public_host(url: &Url) -> Option<SocketAddr> {
+    let (host, port) = host_port(url)?;
+    literal_address(&host, port).or_else(|| resolve_public(host, port))
+}
+
+async fn public_host_async(url: &Url) -> Option<SocketAddr> {
+    let (host, port) = host_port(url)?;
+    if let Some(address) = literal_address(&host, port) {
+        return Some(address);
     }
     // shortcut: redirects are checked but not pinned; a rebind after a redirect is still possible.
-    (host.to_owned(), port)
-        .to_socket_addrs()
-        .ok()?
-        .find(|address| global_ip(address.ip()))
+    // A resolver thread that outlives the timeout is left to finish on its own.
+    tauri::async_runtime::spawn_blocking(move || resolve_public(host, port))
+        .await
+        .ok()
+        .flatten()
 }
 
 fn allowed_redirect(url: &Url, previous: &[Url]) -> bool {
@@ -148,7 +176,8 @@ async fn download_pdf(url: &str) -> Result<Response, String> {
     if !allowed_url(&url) {
         return Err("Use an HTTP or HTTPS link without a username or password.".into());
     }
-    let pinned = public_host(&url)
+    let pinned = public_host_async(&url)
+        .await
         .ok_or("Use a public HTTP or HTTPS link without a username or password.")?;
     let host = url
         .host_str()

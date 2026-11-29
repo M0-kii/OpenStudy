@@ -50,13 +50,7 @@ fn grant_file(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| error.to_string())
 }
 
-fn register_selection(file: &Path, path: PathBuf) -> Result<(), String> {
-    let _guard = ACCESS_LOCK.lock().map_err(|error| error.to_string())?;
-    let mut grants = read_grants(file)?;
-    if !grants.insert(path) {
-        return Ok(());
-    }
-
+fn write_grants(file: &Path, grants: &BTreeSet<PathBuf>) -> Result<(), String> {
     let directory = file.parent().ok_or("The app data folder is unavailable.")?;
     fs::create_dir_all(directory).map_err(|error| error.to_string())?;
     let temporary =
@@ -67,8 +61,32 @@ fn register_selection(file: &Path, path: PathBuf) -> Result<(), String> {
         .sync_all()
         .map_err(|error| error.to_string())?;
     temporary.persist(file).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+fn register_selection(file: &Path, path: PathBuf) -> Result<(), String> {
+    let _guard = ACCESS_LOCK.lock().map_err(|error| error.to_string())?;
+    let mut grants = read_grants(file)?;
+    if !grants.insert(path) {
+        return Ok(());
+    }
+    write_grants(file, &grants)?;
     GRANTS_RESET.store(false, Ordering::Relaxed);
     Ok(())
+}
+
+fn remove_grant(file: &Path, path: &Path) -> Result<(), String> {
+    let _guard = ACCESS_LOCK.lock().map_err(|error| error.to_string())?;
+    let mut grants = read_grants(file)?;
+    if grants.remove(path) {
+        write_grants(file, &grants)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn forget_document(app: AppHandle, path: PathBuf) -> Result<(), String> {
+    remove_grant(&grant_file(&app)?, &path)
 }
 
 fn canonical_document(path: &Path) -> Result<PathBuf, String> {
@@ -223,6 +241,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             pick_document,
             read_document,
+            forget_document,
             online_pdf::prepare_online_pdf,
             online_pdf::read_online_pdf,
             online_pdf::cancel_online_pdf,
@@ -275,5 +294,19 @@ mod tests {
         let path = directory.path().join("Paper.pdf");
         register_selection(&registry, path.clone()).unwrap();
         assert!(read_grants(&registry).unwrap().contains(&path));
+    }
+
+    #[test]
+    fn forgetting_a_document_revokes_only_its_grant() {
+        let directory = tempfile::tempdir().unwrap();
+        let registry = directory.path().join("grants.json");
+        let first = directory.path().join("First.pdf");
+        let second = directory.path().join("Second.pdf");
+        register_selection(&registry, first.clone()).unwrap();
+        register_selection(&registry, second.clone()).unwrap();
+        remove_grant(&registry, &first).unwrap();
+        let grants = read_grants(&registry).unwrap();
+        assert!(!grants.contains(&first));
+        assert!(grants.contains(&second));
     }
 }

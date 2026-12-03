@@ -51,6 +51,19 @@ export function saveHistory(entries: DayEntry[], storage: Pick<Storage, 'setItem
   storage.setItem(key, JSON.stringify(entries));
 }
 
+export function readingStreak(entries: DayEntry[], now = new Date()): number {
+  const active = new Set(entries.filter((entry) => entry.seconds > 0).map((entry) => entry.date));
+  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // An unread morning should not break yesterday's streak, so start counting from yesterday until today has reading.
+  if (!active.has(day(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (active.has(day(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
 export function lastDays(entries: DayEntry[], count = 7, now = new Date()): DayEntry[] {
   const result: DayEntry[] = [];
   for (let offset = count - 1; offset >= 0; offset--) {

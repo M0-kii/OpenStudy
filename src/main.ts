@@ -5,7 +5,7 @@ import { playChime, primeAlarm } from './alarm';
 import { batteryAlertLevel } from './battery';
 import { desktop, platform, type DocumentSelection, type MediaAction } from './desktop';
 import { setHighlights, highlightColors, type SavedHighlight } from './highlights.ts';
-import { addReading, lastDays, loadHistory, normalizeHistory, saveHistory } from './history.ts';
+import { addReading, lastDays, loadHistory, normalizeHistory, readingStreak, saveHistory } from './history.ts';
 import { loadLibrary, normalizeLibrary, recoverLibrary, reconnectDocument, saveLibrary, takeLibraryWarning, type SavedDocument } from './library';
 import { openReader, previewDocument, type DocumentKind, type FindDirection, type FindResult, type PdfFit, type Reader, type ReaderContentsEntry, type ReaderState, type ReadingPosition } from './readers';
 import { FindLifecycle } from './readers/find-lifecycle.ts';
@@ -14,7 +14,7 @@ import { loadSettings, normalizeSettings, saveSettings, type StudySettings } fro
 import { pdfFitMode, readingView } from './session.ts';
 import { applySettings, type SettingsControls } from './settings-view.ts';
 import { clockLabel, StudyTimer } from './timer';
-import { bindContextMenu, copyText, disclosure, drawIcons, type ContextCommand, type ContextTarget } from './window-ui';
+import { bindContextMenu, copyText, disclosure, drawIcons, setPlayIcon, type ContextCommand, type ContextTarget } from './window-ui';
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -97,6 +97,9 @@ const windowCommands = Array.from(windowMenu.querySelectorAll<HTMLButtonElement>
 const appMenu = disclosure(windowMenuToggle, windowMenu);
 const readerToolbar = disclosure(toolbarToggle, element('reader-toolbar'), element('reader-chrome'));
 const sessionMenu = disclosure(sessionToggle, element('reader-session-card'), element('reader-session-dock'));
+const notesMenu = disclosure(button('notes-toggle'), element('notes-menu'));
+const musicMenu = disclosure(button('music-toggle'), element('music-menu'));
+toolbarToggle.addEventListener('click', () => { notesMenu.close(); musicMenu.close(); });
 if (os === 'macos') {
   element('open-file-shortcut').textContent = '⌘O';
   element('shortcut-open').textContent = '⌘O';
@@ -106,7 +109,9 @@ if (os === 'macos') {
 drawIcons();
 for (const control of document.querySelectorAll<HTMLButtonElement>('[data-music]')) {
   control.addEventListener('click', () => void runMusic(control.dataset.music as MediaAction));
-  if (os === 'browser') control.hidden = true;
+}
+if (os === 'browser') {
+  for (const group of document.querySelectorAll<HTMLElement>('[data-music-group]')) group.hidden = true;
 }
 
 const controls: SettingsControls = {
@@ -155,6 +160,9 @@ let dismissedBatteryLevel = 0;
 let alarmedBatteryLevel = 0;
 let readerEntryHintShown = false;
 let readerEntryHintTimer: ReturnType<typeof setTimeout> | undefined;
+let sessionSeconds = 0;
+let musicPlaying = false;
+let musicStatusTimer: ReturnType<typeof setTimeout> | undefined;
 let contentsLinks: { entry: ReaderContentsEntry; button: HTMLButtonElement }[] = [];
 let contentsPinned = false;
 let reopenContents = false;
@@ -172,6 +180,7 @@ function accrueReading(now = performance.now()): void {
   const seconds = Math.floor(readingRemainder);
   if (!seconds) return;
   readingRemainder -= seconds;
+  sessionSeconds += seconds;
   history = addReading(history, seconds, selection?.document.path ?? 'Unknown');
   try {
     saveHistory(history);
@@ -196,6 +205,8 @@ function setScreen(next: Screen): void {
     for (const error of [launcherError, readerError, breakError, settingsError]) showError(error);
     appMenu.close();
     openSourceMenu.close();
+    notesMenu.close();
+    musicMenu.close();
     clearTimeout(readerEntryHintTimer);
     delete screens.reader.dataset.entryHint;
     readerToolbar.close();
@@ -281,6 +292,7 @@ function renderLibrary(): void {
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'recent-item';
+    row.dataset.path = entry.path;
     row.disabled = busy || activeSession();
     if (entry.path === selection?.document.path) row.setAttribute('aria-current', 'true');
     const title = document.createElement('bdi');
@@ -383,6 +395,7 @@ async function selectDocument(
   startPage?: number,
 ): Promise<boolean> {
   if (busy || activeSession()) return false;
+  element('session-summary').hidden = true;
   if (screen === 'settings') setScreen('launcher');
   const initiator = document.activeElement;
   setBusy(true);
@@ -612,6 +625,8 @@ function showReaderEntryHint(): void {
 
 async function startSession(entry = selection?.document, position = entry?.position, minutes = Number(timerSelect.value)): Promise<void> {
   if (screen !== 'launcher' || busy || !entry) return;
+  sessionSeconds = 0;
+  element('session-summary').hidden = true;
   primeAlarm();
   setBusy(true);
   showError(readerError);
@@ -780,9 +795,19 @@ async function resumeSession(): Promise<boolean> {
   }
 }
 
+function showSessionSummary(seconds: number): void {
+  if (seconds < 30) return;
+  const minutes = Math.round(seconds / 60);
+  element('session-summary-time').textContent = minutes >= 1 ? `${minutes} min` : 'Under a minute';
+  const streak = readingStreak(history);
+  element('session-summary-streak').textContent = `${streak} day${streak === 1 ? '' : 's'} in a row`;
+  element('session-summary').hidden = false;
+}
+
 async function endSession(): Promise<void> {
   if ((screen !== 'reader' && screen !== 'break') || busy || readerBusy) return;
   setBusy(true);
+  const summarySeconds = sessionSeconds;
   try {
     stopReadingClock();
     if (screen === 'reader') await desktop.setFullscreen(false);
@@ -803,6 +828,8 @@ async function endSession(): Promise<void> {
     timerSelect.value = String(settings.defaultMinutes);
     renderLibrary();
     setScreen('launcher');
+    showSessionSummary(summarySeconds);
+    sessionSeconds = 0;
     updateClock();
     showError(launcherError);
   } catch (error) {
@@ -923,6 +950,13 @@ function showNotes(entry = selection?.document): void {
   notesDialog.showModal();
 }
 
+function formatReading(seconds: number): string {
+  if (seconds < 60) return '<1 min';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 function renderProgress(): void {
   const days = lastDays(history);
   const max = Math.max(1, ...days.map((day) => day.seconds));
@@ -949,9 +983,20 @@ function renderProgress(): void {
   element('progress-empty').hidden = days.some((day) => day.seconds > 0);
 
   const totals = new Map<string, number>();
+  let totalSeconds = 0;
+  let activeDays = 0;
   for (const day of lastDays(history, 365)) {
+    if (day.seconds > 0) {
+      totalSeconds += day.seconds;
+      activeDays++;
+    }
     for (const [name, seconds] of Object.entries(day.documents)) totals.set(name, (totals.get(name) ?? 0) + seconds);
   }
+  element('progress-total').textContent = formatReading(totalSeconds);
+  element('progress-average').textContent = activeDays ? formatReading(totalSeconds / activeDays) : '—';
+  const streak = readingStreak(history);
+  element('progress-streak').textContent = `${streak} day${streak === 1 ? '' : 's'}`;
+
   const list = element('progress-documents');
   list.replaceChildren();
   // shortcut: older entries are keyed by title; the fallback keeps those minutes visible without a migration.
@@ -962,8 +1007,21 @@ function renderProgress(): void {
     const title = document.createElement('span');
     title.textContent = documentTitle(name);
     const time = document.createElement('span');
-    time.textContent = `${Math.round(seconds / 60)} min`;
-    row.append(title, time);
+    time.textContent = formatReading(seconds);
+    const entry = library.find((candidate) => candidate.path === name);
+    if (entry) {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'progress-document';
+      open.append(title, time);
+      open.addEventListener('click', () => {
+        setScreen('launcher');
+        void openRecent(entry);
+      });
+      row.append(open);
+    } else {
+      row.append(title, time);
+    }
     list.append(row);
   }
 }
@@ -1186,10 +1244,35 @@ button('close-shortcuts').addEventListener('click', () => shortcutsDialog.close(
 
 interface PaletteCommand { label: string; hint?: string; run(): void; }
 
+function musicFeedback(message: string): void {
+  const node = screen === 'reader' ? element('music-status') : screen === 'break' ? element('break-music-status') : undefined;
+  if (!node) return;
+  node.textContent = message;
+  node.hidden = false;
+  clearTimeout(musicStatusTimer);
+  musicStatusTimer = setTimeout(() => { node.hidden = true; }, 1600);
+}
+
+function setMusicIcons(): void {
+  for (const node of document.querySelectorAll<HTMLButtonElement>('[data-music="play_pause"]')) setPlayIcon(node, musicPlaying);
+}
+
 async function runMusic(action: MediaAction): Promise<void> {
+  const optimistic = action === 'play_pause';
+  if (optimistic) {
+    musicPlaying = !musicPlaying;
+    setMusicIcons();
+  }
   try {
     await desktop.mediaControl(action);
+    if (screen === 'reader' || screen === 'break') {
+      musicFeedback(action === 'next' ? 'Next track' : action === 'previous' ? 'Previous track' : musicPlaying ? 'Playing' : 'Paused');
+    }
   } catch (error) {
+    if (optimistic) {
+      musicPlaying = !musicPlaying;
+      setMusicIcons();
+    }
     const node = screen === 'reader' ? readerError : screen === 'break' ? breakError : launcherError;
     showError(node, error instanceof Error ? error.message : 'Could not control music.');
   }
@@ -1615,6 +1698,11 @@ button('nav-progress').addEventListener('click', () => {
   setScreen('progress');
   element('progress-heading').focus();
 });
+button('progress-back').addEventListener('click', () => {
+  setScreen(progressReturn);
+  element(progressReturn === 'break' ? 'resume-session' : 'workspace-title').focus();
+});
+button('dismiss-summary').addEventListener('click', () => { element('session-summary').hidden = true; });
 button('nav-library').addEventListener('click', () => {
   if (busy || screen === 'reader') return;
   const target = screen === 'settings' ? settingsReturn : screen === 'progress' ? progressReturn : screen;
@@ -1727,6 +1815,12 @@ function contextCommands({ source, target }: ContextTarget): ContextCommand[] {
   }
   if (document.querySelector('dialog[open]')) return commands;
 
+  const recentRow = target?.closest<HTMLElement>('.recent-item[data-path]');
+  const recentEntry = recentRow ? library.find((entry) => entry.path === recentRow.dataset.path) : undefined;
+  if (recentEntry && !busy && !activeSession()) {
+    commands.push({ label: 'Forget document', run: () => void forgetDocument(recentEntry) });
+  }
+
   const targets = screen === 'reader'
     ? ['previous-page', 'next-page', 'toggle-contents', 'toggle-find', 'reader-options', 'add-note', 'review-notes', 'take-break']
     : screen === 'break' ? ['resume-session', 'break-review-notes', 'end-from-break']
@@ -1771,7 +1865,7 @@ document.addEventListener('keydown', (event) => {
       onlineRequest.abort();
       return;
     }
-    for (const [menu, toggle] of [[appMenu, windowMenuToggle], [openSourceMenu, openSourceToggle], [sessionMenu, sessionToggle], [readerToolbar, toolbarToggle]] as const) {
+    for (const [menu, toggle] of [[appMenu, windowMenuToggle], [openSourceMenu, openSourceToggle], [sessionMenu, sessionToggle], [notesMenu, button('notes-toggle')], [musicMenu, button('music-toggle')], [readerToolbar, toolbarToggle]] as const) {
       if (!menu.isPinned()) continue;
       event.preventDefault();
       menu.close();

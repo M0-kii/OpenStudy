@@ -1,6 +1,6 @@
 import {
-  createIcons, BatteryLow, ChartColumn, ChevronLeft, ChevronRight, Copy, Ellipsis, FileText, FolderOpen, Keyboard, Link2, List, LogOut, Minus,
-  NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Play, Plus, Search, Settings2, SkipBack, SkipForward,
+  createElement, createIcons, BatteryLow, ChartColumn, ChevronLeft, ChevronRight, Copy, Ellipsis, FileText, FolderOpen, Keyboard, Link2, List, LogOut, Minus,
+  Music, NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Play, Plus, Search, Settings2, SkipBack, SkipForward,
   SlidersHorizontal, Square, Star, X,
 } from 'lucide';
 
@@ -8,10 +8,17 @@ export function drawIcons(): void {
   createIcons({
     icons: {
       BatteryLow, ChartColumn, ChevronLeft, ChevronRight, Copy, Ellipsis, FileText, FolderOpen, Keyboard, Link2, List, LogOut, Minus,
-      NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Play, Plus, Search, Settings2, SkipBack, SkipForward,
+      Music, NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Play, Plus, Search, Settings2, SkipBack, SkipForward,
       SlidersHorizontal, Square, Star, X,
     },
   });
+}
+
+export function setPlayIcon(button: HTMLButtonElement, playing: boolean): void {
+  const icon = createElement(playing ? Pause : Play, { class: 'icon', 'aria-hidden': 'true' });
+  const existing = button.querySelector('svg');
+  if (existing) existing.replaceWith(icon);
+  else button.prepend(icon);
 }
 
 export function disclosure(button: HTMLButtonElement, panel: HTMLElement, hoverRegion?: HTMLElement) {

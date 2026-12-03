@@ -59,6 +59,14 @@
 .reader-toolbar .icon-button { flex: none; width: 31px; min-height: 31px; border-radius: 4px; }
 .reader-toolbar .icon-button .icon { width: 16px; height: 16px; }
 .reader-toolbar .icon-button[aria-expanded='true'] { background: var(--hover); }
+.reader-popover { position: relative; }
+.reader-popover-menu {
+  inset: calc(100% + 6px) 0 auto auto;
+  z-index: 4;
+  width: 208px;
+}
+.reader-popover-menu .quiet-button { min-height: 32px; }
+.annotate-colors { display: grid; gap: 2px; margin: 2px 0; padding: 2px 0; border-block: 1px solid var(--line); }
 .reader-toolbar .zoom-level { min-width: 8ch; color: var(--text); }
 .reader-position { display: flex; min-width: 0; justify-content: center; align-items: center; }
 .reader-position:has(.reader-page-jump:not([hidden])) .reader-location { display: none; }
@@ -114,6 +122,27 @@
   white-space: nowrap;
 }
 #bookmarks-heading { margin-top: 14px; color: var(--muted); font-size: var(--text-sm); }
+.music-status {
+  position: absolute;
+  inset: 100% auto auto 50%;
+  margin-top: 24px;
+  padding: 5px 10px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-sm);
+  corner-shape: squircle;
+  background: var(--panel);
+  box-shadow: var(--popup-shadow);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.break .music-status {
+  position: static;
+  width: fit-content;
+  margin: 8px auto 0;
+  transform: none;
+}
 .highlight-dot { display: block; width: 14px; height: 14px; border-radius: 4px; corner-shape: squircle; background: var(--dot); }
 .highlight-dot[data-highlight='sage'] { --dot: #86a891; }
 .highlight-dot[data-highlight='rose'] { --dot: #c98f8f; }

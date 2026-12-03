@@ -85,6 +85,10 @@
               <button type="button" id="cancel-online" class="quiet-button" hidden>Cancel</button>
             </div>
           </div>
+          <section id="session-summary" class="session-summary" role="status" hidden>
+            <p><strong id="session-summary-time"></strong> read this session · <strong id="session-summary-streak"></strong></p>
+            <button type="button" id="dismiss-summary" class="icon-button" aria-label="Dismiss summary"><i class="icon" data-lucide="x" aria-hidden="true"></i></button>
+          </section>
           <section id="continue-document" class="continue-document" aria-labelledby="continue-title" hidden>
             <div class="continue-type"><i class="icon" data-lucide="file-text" aria-hidden="true"></i><span id="continue-kind"></span></div>
             <h2 id="continue-title" dir="auto"></h2>
@@ -97,7 +101,7 @@
           <div class="workspace-empty">
             <svg class="icon empty-file-icon" aria-hidden="true"><use href="#i-file" /></svg>
             <h2>Open a document to start</h2>
-            <p>Read a PDF, EPUB, or Markdown file.</p>
+            <p>Read a PDF, EPUB, or Markdown file, or drag one here.</p>
             <div class="setup-actions">
               <button type="button" id="choose-file-inline" class="button button-primary">Open file</button>
             </div>
@@ -162,24 +166,33 @@
                   <output id="zoom-level" class="zoom-level" aria-live="polite"></output>
                   <button type="button" id="zoom-in" class="icon-button" title="Increase reading size" aria-label="Increase reading size"><i class="icon" data-lucide="plus" aria-hidden="true"></i></button>
                 </div>
-                <div class="control-group note-controls" role="group" aria-label="Notes">
-                  <button type="button" id="add-note" class="icon-button" title="Save for later" aria-label="Save for later"><i class="icon" data-lucide="pencil" aria-hidden="true"></i></button>
-                  <button type="button" id="add-bookmark" class="icon-button" title="Bookmark this spot" aria-label="Bookmark this spot"><i class="icon" data-lucide="star" aria-hidden="true"></i></button>
-                  <button type="button" class="icon-button highlight-button" data-highlight="sage" title="Highlight in sage" aria-label="Highlight in sage"><span class="highlight-dot" data-highlight="sage"></span></button>
-                  <button type="button" class="icon-button highlight-button" data-highlight="rose" title="Highlight in rose" aria-label="Highlight in rose"><span class="highlight-dot" data-highlight="rose"></span></button>
-                  <button type="button" class="icon-button highlight-button" data-highlight="slate" title="Highlight in slate" aria-label="Highlight in slate"><span class="highlight-dot" data-highlight="slate"></span></button>
-                  <button type="button" id="review-notes" class="icon-button" title="Look up later" aria-label="Look up later"><i class="icon" data-lucide="notebook-pen" aria-hidden="true"></i></button>
+                <div class="control-group reader-popover" role="group" aria-label="Notes and highlights">
+                  <button type="button" id="notes-toggle" class="icon-button" title="Notes and highlights" aria-label="Notes and highlights" aria-controls="notes-menu" aria-expanded="false"><i class="icon" data-lucide="notebook-pen" aria-hidden="true"></i></button>
+                  <div id="notes-menu" class="window-menu reader-popover-menu" role="group" aria-label="Notes and highlights" inert>
+                    <button type="button" id="add-note" class="quiet-button"><i class="icon" data-lucide="pencil" aria-hidden="true"></i><span>Save for later</span></button>
+                    <button type="button" id="add-bookmark" class="quiet-button"><i class="icon" data-lucide="star" aria-hidden="true"></i><span>Bookmark this spot</span></button>
+                    <div class="annotate-colors" role="group" aria-label="Highlight color">
+                      <button type="button" class="quiet-button highlight-button" data-highlight="sage" aria-label="Highlight in sage"><span class="highlight-dot" data-highlight="sage"></span><span>Sage</span></button>
+                      <button type="button" class="quiet-button highlight-button" data-highlight="rose" aria-label="Highlight in rose"><span class="highlight-dot" data-highlight="rose"></span><span>Rose</span></button>
+                      <button type="button" class="quiet-button highlight-button" data-highlight="slate" aria-label="Highlight in slate"><span class="highlight-dot" data-highlight="slate"></span><span>Slate</span></button>
+                    </div>
+                    <button type="button" id="review-notes" class="quiet-button"><i class="icon" data-lucide="notebook-pen" aria-hidden="true"></i><span>Look up later</span></button>
+                  </div>
                 </div>
-                <div class="control-group music-controls" role="group" aria-label="Music controls">
-                  <button type="button" class="icon-button" data-music="previous" title="Previous track" aria-label="Previous track"><i class="icon" data-lucide="skip-back" aria-hidden="true"></i></button>
-                  <button type="button" class="icon-button" data-music="play_pause" title="Play or pause music" aria-label="Play or pause music"><i class="icon" data-lucide="play" aria-hidden="true"></i></button>
-                  <button type="button" class="icon-button" data-music="next" title="Next track" aria-label="Next track"><i class="icon" data-lucide="skip-forward" aria-hidden="true"></i></button>
+                <div class="control-group reader-popover" data-music-group role="group" aria-label="Music">
+                  <button type="button" id="music-toggle" class="icon-button" title="Music" aria-label="Music controls" aria-controls="music-menu" aria-expanded="false"><i class="icon" data-lucide="music" aria-hidden="true"></i></button>
+                  <div id="music-menu" class="window-menu reader-popover-menu" role="group" aria-label="Music controls" inert>
+                    <button type="button" class="quiet-button" data-music="previous" title="Previous track" aria-label="Previous track"><i class="icon" data-lucide="skip-back" aria-hidden="true"></i><span>Previous track</span></button>
+                    <button type="button" class="quiet-button" data-music="play_pause" title="Play or pause music" aria-label="Play or pause music"><i class="icon" data-lucide="play" aria-hidden="true"></i><span>Play or pause</span></button>
+                    <button type="button" class="quiet-button" data-music="next" title="Next track" aria-label="Next track"><i class="icon" data-lucide="skip-forward" aria-hidden="true"></i><span>Next track</span></button>
+                  </div>
                 </div>
                 <button type="button" id="reader-options" class="icon-button" title="Reading options" aria-label="Reading options"><i class="icon" data-lucide="sliders-horizontal" aria-hidden="true"></i></button>
               </div>
             </header>
             <p class="reader-entry-hint"><kbd>Esc</kbd> to take a break</p>
             <p id="bookmark-feedback" class="bookmark-feedback" role="status" hidden></p>
+            <p id="music-status" class="music-status" role="status" hidden></p>
           </div>
 
           <p id="reader-error" class="form-error reader-error" role="alert" hidden></p>
@@ -229,8 +242,16 @@
         </section>
 
         <section id="progress-screen" class="progress" aria-labelledby="progress-heading" hidden>
-          <header class="workspace-heading"><h1 id="progress-heading" tabindex="-1">Progress</h1></header>
+          <header class="workspace-heading">
+            <button type="button" id="progress-back" class="quiet-button settings-back"><i class="icon" data-lucide="chevron-left" aria-hidden="true"></i>Back</button>
+            <h1 id="progress-heading" tabindex="-1">Progress</h1>
+          </header>
           <div class="progress-body">
+            <div class="progress-summary">
+              <div><span id="progress-total" class="progress-stat"></span><span class="progress-caption">total read</span></div>
+              <div><span id="progress-average" class="progress-stat"></span><span class="progress-caption">daily average</span></div>
+              <div><span id="progress-streak" class="progress-stat"></span><span class="progress-caption">day streak</span></div>
+            </div>
             <h2>Last 7 days</h2>
             <p id="progress-empty" class="settings-note" hidden>No reading time recorded yet.</p>
             <div id="progress-week" class="progress-week"></div>
@@ -250,11 +271,12 @@
               <button type="button" id="break-review-notes" class="quiet-button">Look up later</button>
               <button type="button" id="end-from-break" class="quiet-button">End session</button>
             </div>
-            <div class="break-music" role="group" aria-label="Music controls">
+            <div class="break-music" data-music-group role="group" aria-label="Music controls">
               <button type="button" class="icon-button" data-music="previous" title="Previous track" aria-label="Previous track"><i class="icon" data-lucide="skip-back" aria-hidden="true"></i></button>
               <button type="button" class="icon-button" data-music="play_pause" title="Play or pause music" aria-label="Play or pause music"><i class="icon" data-lucide="play" aria-hidden="true"></i></button>
               <button type="button" class="icon-button" data-music="next" title="Next track" aria-label="Next track"><i class="icon" data-lucide="skip-forward" aria-hidden="true"></i></button>
             </div>
+            <p id="break-music-status" class="music-status" role="status" hidden></p>
             <p id="break-error" class="form-error" role="alert" hidden></p>
           </div>
         </section>
@@ -474,6 +496,7 @@
         <div><dt>Close a panel or menu</dt><dd><kbd>Esc</kbd></dd></div>
         <div><dt>Back from settings</dt><dd><kbd>Esc</kbd></dd></div>
         <div><dt>Command palette</dt><dd><kbd id="shortcut-palette">Ctrl+K</kbd></dd></div>
+        <div><dt>Control music</dt><dd><kbd>Media keys</kbd></dd></div>
         <div><dt>Show this list</dt><dd><kbd>?</kbd></dd></div>
       </dl>
       <div class="dialog-actions"><button type="button" id="close-shortcuts" class="button button-outline">Done</button></div>

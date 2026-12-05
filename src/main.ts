@@ -46,8 +46,8 @@ const breakError = element('break-error');
 const settingsError = element('settings-error');
 const settingsCategories = element('settings-categories');
 const settingsTabs = Array.from(settingsCategories.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-const themeSelect = element<HTMLSelectElement>('appearance-theme');
-const accentSelect = element<HTMLSelectElement>('appearance-accent');
+const themeInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="theme-choice"]'));
+const themeModeInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="theme-mode"]'));
 const paperSelect = element<HTMLSelectElement>('appearance-paper');
 const motionSelect = element<HTMLSelectElement>('appearance-motion');
 const timerSelect = element<HTMLSelectElement>('session-minutes');
@@ -115,13 +115,15 @@ if (os === 'browser') {
 }
 
 const controls: SettingsControls = {
-  defaultMinutes, timerSelect, showCountdown, themeSelect, accentSelect, paperSelect, motionSelect,
+  defaultMinutes, timerSelect, showCountdown, themeInputs, themeModeInputs, paperSelect, motionSelect,
   continuousPdf, readerContinuousPdf, breakMinutes, longBreakEvery, blockAppSwitching, batteryAlerts, batteryAlarm, sidebarToggle, workspace,
   sidebarCollapseIcon: element('sidebar-collapse-icon'),
   sidebarExpandIcon: element('sidebar-expand-icon'),
   setTheme: (theme) => applyAppearance(theme),
   setPreferences: (next) => {
     document.documentElement.dataset.accent = next.accent;
+    if (paletteBase(next.accent)) document.documentElement.dataset.palette = next.accent;
+    else delete document.documentElement.dataset.palette;
     document.documentElement.dataset.paper = next.paper;
     document.documentElement.dataset.motion = next.motion;
     setPaper(next.paper);
@@ -1608,8 +1610,12 @@ element('windows-focus-setting').hidden = os !== 'windows';
 applySettings(settings, controls);
 defaultMinutes.addEventListener('change', () => changeSettings({ ...settings, defaultMinutes: Number(defaultMinutes.value) }));
 showCountdown.addEventListener('change', () => changeSettings({ ...settings, showCountdown: showCountdown.checked }));
-themeSelect.addEventListener('change', () => changeSettings({ ...settings, theme: themeSelect.value as StudySettings['theme'] }));
-accentSelect.addEventListener('change', () => changeSettings({ ...settings, accent: accentSelect.value as StudySettings['accent'] }));
+themeInputs.forEach((input) => input.addEventListener('change', () => {
+  if (input.checked) changeSettings({ ...settings, accent: input.value as StudySettings['accent'] });
+}));
+themeModeInputs.forEach((input) => input.addEventListener('change', () => {
+  if (input.checked) changeSettings({ ...settings, theme: input.value as StudySettings['theme'] });
+}));
 paperSelect.addEventListener('change', () => changeSettings({ ...settings, paper: paperSelect.value as StudySettings['paper'] }));
 motionSelect.addEventListener('change', () => changeSettings({ ...settings, motion: motionSelect.value as StudySettings['motion'] }));
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {

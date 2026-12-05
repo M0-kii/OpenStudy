@@ -4,8 +4,8 @@ export interface SettingsControls {
   defaultMinutes: HTMLSelectElement;
   timerSelect: HTMLSelectElement;
   showCountdown: HTMLInputElement;
-  themeSelect: HTMLSelectElement;
-  accentSelect: HTMLSelectElement;
+  themeInputs: HTMLInputElement[];
+  themeModeInputs: HTMLInputElement[];
   paperSelect: HTMLSelectElement;
   motionSelect: HTMLSelectElement;
   continuousPdf: HTMLInputElement;
@@ -28,9 +28,12 @@ export function applySettings(settings: StudySettings, controls: SettingsControl
   controls.timerSelect.value = String(settings.defaultMinutes);
   controls.showCountdown.checked = settings.showCountdown;
   const palette = paletteBase(settings.accent);
-  controls.themeSelect.value = palette ?? settings.theme;
-  controls.themeSelect.disabled = Boolean(palette);
-  controls.accentSelect.value = settings.accent;
+  const base = palette ?? settings.theme;
+  for (const input of controls.themeModeInputs) {
+    input.checked = input.value === base;
+    input.disabled = Boolean(palette);
+  }
+  for (const input of controls.themeInputs) input.checked = input.value === settings.accent;
   controls.paperSelect.value = settings.paper;
   controls.motionSelect.value = settings.motion;
   controls.continuousPdf.checked = settings.pdfContinuous;

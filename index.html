@@ -294,44 +294,186 @@
             <button type="button" id="settings-tab-data" class="quiet-button settings-tab" role="tab" aria-selected="false" aria-controls="settings-data" tabindex="-1">Data</button>
           </div>
           <section id="settings-appearance" class="settings-list" role="tabpanel" aria-labelledby="settings-tab-appearance" tabindex="0">
-            <div class="setting-row">
+            <div class="setting-row theme-row">
               <div class="setting-copy">
-                <label for="appearance-theme">Theme</label>
-                <p id="appearance-theme-help">Full color palettes set their own light or dark base.</p>
+                <span class="setting-title" id="appearance-theme-title">Theme</span>
+                <p id="appearance-theme-help">Pick a full palette, or a base appearance with a classic accent. Full palettes set their own light or dark base.</p>
               </div>
-              <select id="appearance-theme" aria-describedby="appearance-theme-help">
-                <option value="dark">Dark</option>
-                <option value="light">Light</option>
-                <option value="system">Follow system</option>
-              </select>
-            </div>
-            <div class="setting-row">
-              <div class="setting-copy">
-                <label for="appearance-accent">Color palette</label>
-                <p id="appearance-accent-help">Sets the background, surfaces and accent. Full palettes choose their own light or dark base.</p>
+              <div class="theme-picker">
+                <div class="theme-modes" role="radiogroup" aria-label="Base appearance">
+                  <label class="theme-mode">
+                    <input class="visually-hidden" type="radio" name="theme-mode" value="light">
+                    <span>Light</span>
+                  </label>
+                  <label class="theme-mode">
+                    <input class="visually-hidden" type="radio" name="theme-mode" value="dark">
+                    <span>Dark</span>
+                  </label>
+                  <label class="theme-mode">
+                    <input class="visually-hidden" type="radio" name="theme-mode" value="system">
+                    <span>System</span>
+                  </label>
+                </div>
+                <div class="theme-grid" role="radiogroup" aria-labelledby="appearance-theme-title">
+                  <p class="theme-group-label">Accents</p>
+                  <label class="theme-card" data-value="ochre">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="ochre">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Ochre</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-value="sage">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="sage">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Sage</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-value="slate">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="slate">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Slate</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-value="rose">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="rose">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Rose</span>
+                    </span>
+                  </label>
+                  <p class="theme-group-label">Light palettes</p>
+                  <label class="theme-card" data-palette="botanical">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="botanical">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Botanical Sage</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-palette="warm">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="warm">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Warm Paper</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-palette="nordic">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="nordic">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Nordic Slate</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-palette="matcha">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="matcha">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Matcha &amp; Oat</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-palette="daylight">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="daylight">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Daylight Sky</span>
+                    </span>
+                  </label>
+                  <p class="theme-group-label">Dark palettes</p>
+                  <label class="theme-card" data-palette="midnight">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="midnight">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Midnight Indigo</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-palette="forest">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="forest">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Forest Canopy</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-palette="nord">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="nord">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Nord Frost</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-palette="obsidian">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="obsidian">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Obsidian &amp; Amber</span>
+                    </span>
+                  </label>
+                  <label class="theme-card" data-palette="violet">
+                    <input class="visually-hidden" type="radio" name="theme-choice" value="violet">
+                    <span class="theme-card-body">
+                      <span class="theme-swatch" aria-hidden="true">
+                        <span class="theme-swatch-base"></span>
+                        <span class="theme-swatch-surface"></span>
+                        <span class="theme-swatch-accent"></span>
+                      </span>
+                      <span class="theme-card-name">Deep Violet Glass</span>
+                    </span>
+                  </label>
+                </div>
               </div>
-              <select id="appearance-accent" aria-describedby="appearance-accent-help">
-                <optgroup label="Classic accents">
-                  <option value="ochre">Ochre</option>
-                  <option value="sage">Sage</option>
-                  <option value="slate">Slate</option>
-                  <option value="rose">Rose</option>
-                </optgroup>
-                <optgroup label="Light palettes">
-                  <option value="botanical">Botanical Sage</option>
-                  <option value="warm">Warm Paper</option>
-                  <option value="nordic">Nordic Slate</option>
-                  <option value="matcha">Matcha &amp; Oat</option>
-                  <option value="daylight">Daylight Sky</option>
-                </optgroup>
-                <optgroup label="Dark palettes">
-                  <option value="midnight">Midnight Indigo</option>
-                  <option value="forest">Forest Canopy</option>
-                  <option value="nord">Nord Frost</option>
-                  <option value="obsidian">Obsidian &amp; Amber</option>
-                  <option value="violet">Deep Violet Glass</option>
-                </optgroup>
-              </select>
             </div>
             <div class="setting-row">
               <div class="setting-copy">

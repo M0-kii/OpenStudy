@@ -132,6 +132,43 @@ html:root[data-theme='light'][data-accent='sage'] { --accent: #3f6b54; --accent-
 html:root[data-theme='light'][data-accent='slate'] { --accent: #3c5f7d; --accent-strong: #2d4a63; --accent-muted: #68859b; --accent-contrast: #f5faff; }
 html:root[data-theme='light'][data-accent='rose'] { --accent: #9c5656; --accent-strong: #814141; --accent-muted: #bd8585; --accent-contrast: #fff8f8; }
 
+/* Full color palettes — each sets its own base, surfaces, text and accent. */
+html:root[data-accent='botanical'] { --p-scheme: light; --p-base: #f4f7f5; --p-surface: #ffffff; --p-accent: #3a6b56; --p-secondary: #84a98c; --p-text: #1e2d24; --p-on: #ffffff; --p-shadow: #1e2d24; }
+html:root[data-accent='warm'] { --p-scheme: light; --p-base: #faf6f0; --p-surface: #f2ece1; --p-accent: #b5654d; --p-secondary: #d4a373; --p-text: #2c2520; --p-on: #ffffff; --p-shadow: #2c2520; }
+html:root[data-accent='nordic'] { --p-scheme: light; --p-base: #f1f5f9; --p-surface: #ffffff; --p-accent: #3b6998; --p-secondary: #648de5; --p-text: #0f172a; --p-on: #ffffff; --p-shadow: #0f172a; }
+html:root[data-accent='matcha'] { --p-scheme: light; --p-base: #f7f6f2; --p-surface: #efece6; --p-accent: #556b2f; --p-secondary: #a3b18a; --p-text: #282a25; --p-on: #ffffff; --p-shadow: #282a25; }
+html:root[data-accent='daylight'] { --p-scheme: light; --p-base: #f0f6fc; --p-surface: #ffffff; --p-accent: #2563eb; --p-secondary: #60a5fa; --p-text: #1e293b; --p-on: #ffffff; --p-shadow: #1e293b; }
+html:root[data-accent='midnight'] { --p-scheme: dark; --p-base: #0f111a; --p-surface: #1a1d2d; --p-accent: #7c5dfa; --p-secondary: #4e89ae; --p-text: #e2e8f0; --p-on: #13111c; --p-shadow: #000000; }
+html:root[data-accent='forest'] { --p-scheme: dark; --p-base: #111916; --p-surface: #1a2622; --p-accent: #52b788; --p-secondary: #40916c; --p-text: #e8f1ec; --p-on: #08120d; --p-shadow: #000000; }
+html:root[data-accent='nord'] { --p-scheme: dark; --p-base: #2e3440; --p-surface: #3b4252; --p-accent: #88c0d0; --p-secondary: #81a1c1; --p-text: #eceff4; --p-on: #1b2430; --p-shadow: #000000; }
+html:root[data-accent='obsidian'] { --p-scheme: dark; --p-base: #141210; --p-surface: #211d1a; --p-accent: #e09f3e; --p-secondary: #9e2a2b; --p-text: #eae0d5; --p-on: #1a1206; --p-shadow: #000000; }
+html:root[data-accent='violet'] { --p-scheme: dark; --p-base: #13111c; --p-surface: #1e1b2e; --p-accent: #9d4edd; --p-secondary: #5a189a; --p-text: #f3eff5; --p-on: #150a20; --p-shadow: #000000; }
+
+html:root:is(
+  [data-accent='botanical'], [data-accent='warm'], [data-accent='nordic'], [data-accent='matcha'], [data-accent='daylight'],
+  [data-accent='midnight'], [data-accent='forest'], [data-accent='nord'], [data-accent='obsidian'], [data-accent='violet']
+) {
+  color-scheme: var(--p-scheme);
+  --base: var(--p-base);
+  --plane: var(--p-base);
+  --surface: var(--p-surface);
+  --panel: var(--p-surface);
+  --control: color-mix(in oklab, var(--p-surface) 78%, var(--p-text) 22%);
+  --hover: color-mix(in oklab, var(--p-surface) 67%, var(--p-text) 33%);
+  --line: color-mix(in oklab, var(--p-surface) 57%, var(--p-text) 43%);
+  --edge: color-mix(in oklab, var(--p-text) 44%, var(--p-base) 56%);
+  --text: var(--p-text);
+  --muted: color-mix(in oklab, var(--p-text) 62%, var(--p-base) 38%);
+  --strong-hover: color-mix(in oklab, var(--p-surface) 53%, var(--p-text) 47%);
+  --modal-backdrop: color-mix(in oklab, var(--p-shadow) 60%, transparent);
+  --shadow-color: var(--p-shadow);
+  --accent: var(--p-accent);
+  --accent-strong: color-mix(in oklab, var(--p-accent) 86%, var(--p-text) 14%);
+  --accent-muted: color-mix(in oklab, var(--p-accent) 72%, var(--p-text) 28%);
+  --accent-contrast: var(--p-on);
+  --secondary: var(--p-secondary);
+}
+
 /* Base */
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -140,7 +177,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 p { margin: 0; text-wrap: pretty; }
 button, input, select, textarea { color: inherit; font: inherit; }
 button, select { cursor: pointer; }
-button:disabled { opacity: .45; cursor: default; }
+button:disabled, select:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 ::selection { background: var(--accent-soft); color: var(--text); }
 input, select, textarea, kbd { corner-shape: squircle; }

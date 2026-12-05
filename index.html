@@ -295,8 +295,11 @@
           </div>
           <section id="settings-appearance" class="settings-list" role="tabpanel" aria-labelledby="settings-tab-appearance" tabindex="0">
             <div class="setting-row">
-              <div class="setting-copy"><label for="appearance-theme">Theme</label></div>
-              <select id="appearance-theme">
+              <div class="setting-copy">
+                <label for="appearance-theme">Theme</label>
+                <p id="appearance-theme-help">Full color palettes set their own light or dark base.</p>
+              </div>
+              <select id="appearance-theme" aria-describedby="appearance-theme-help">
                 <option value="dark">Dark</option>
                 <option value="light">Light</option>
                 <option value="system">Follow system</option>
@@ -304,14 +307,30 @@
             </div>
             <div class="setting-row">
               <div class="setting-copy">
-                <label for="appearance-accent">Accent color</label>
-                <p id="appearance-accent-help">Used for buttons, active items and form controls.</p>
+                <label for="appearance-accent">Color palette</label>
+                <p id="appearance-accent-help">Sets the background, surfaces and accent. Full palettes choose their own light or dark base.</p>
               </div>
               <select id="appearance-accent" aria-describedby="appearance-accent-help">
-                <option value="ochre">Ochre</option>
-                <option value="sage">Sage</option>
-                <option value="slate">Slate</option>
-                <option value="rose">Rose</option>
+                <optgroup label="Classic accents">
+                  <option value="ochre">Ochre</option>
+                  <option value="sage">Sage</option>
+                  <option value="slate">Slate</option>
+                  <option value="rose">Rose</option>
+                </optgroup>
+                <optgroup label="Light palettes">
+                  <option value="botanical">Botanical Sage</option>
+                  <option value="warm">Warm Paper</option>
+                  <option value="nordic">Nordic Slate</option>
+                  <option value="matcha">Matcha &amp; Oat</option>
+                  <option value="daylight">Daylight Sky</option>
+                </optgroup>
+                <optgroup label="Dark palettes">
+                  <option value="midnight">Midnight Indigo</option>
+                  <option value="forest">Forest Canopy</option>
+                  <option value="nord">Nord Frost</option>
+                  <option value="obsidian">Obsidian &amp; Amber</option>
+                  <option value="violet">Deep Violet Glass</option>
+                </optgroup>
               </select>
             </div>
             <div class="setting-row">

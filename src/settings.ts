@@ -1,12 +1,28 @@
 export type StudyTheme = 'dark' | 'light' | 'system';
-export type Accent = 'ochre' | 'sage' | 'slate' | 'rose';
+export type Accent =
+  | 'ochre' | 'sage' | 'slate' | 'rose'
+  | 'botanical' | 'warm' | 'nordic' | 'matcha' | 'daylight'
+  | 'midnight' | 'forest' | 'nord' | 'obsidian' | 'violet';
 export type Paper = 'paper' | 'sepia' | 'night';
 export type Motion = 'full' | 'reduced';
 
 const themes: StudyTheme[] = ['dark', 'light', 'system'];
-const accents: Accent[] = ['ochre', 'sage', 'slate', 'rose'];
+const accents: Accent[] = [
+  'ochre', 'sage', 'slate', 'rose',
+  'botanical', 'warm', 'nordic', 'matcha', 'daylight',
+  'midnight', 'forest', 'nord', 'obsidian', 'violet',
+];
 const papers: Paper[] = ['paper', 'sepia', 'night'];
 const motions: Motion[] = ['full', 'reduced'];
+
+const paletteBases: Partial<Record<Accent, 'light' | 'dark'>> = {
+  botanical: 'light', warm: 'light', nordic: 'light', matcha: 'light', daylight: 'light',
+  midnight: 'dark', forest: 'dark', nord: 'dark', obsidian: 'dark', violet: 'dark',
+};
+
+export function paletteBase(accent: Accent): 'light' | 'dark' | undefined {
+  return paletteBases[accent];
+}
 
 export interface StudySettings {
   defaultMinutes: number;

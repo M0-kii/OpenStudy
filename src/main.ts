@@ -10,7 +10,7 @@ import { loadLibrary, normalizeLibrary, recoverLibrary, reconnectDocument, saveL
 import { openReader, previewDocument, type DocumentKind, type FindDirection, type FindResult, type PdfFit, type Reader, type ReaderContentsEntry, type ReaderState, type ReadingPosition } from './readers';
 import { FindLifecycle } from './readers/find-lifecycle.ts';
 import { setPaper } from './paper.ts';
-import { loadSettings, normalizeSettings, saveSettings, type StudySettings } from './settings';
+import { loadSettings, normalizeSettings, paletteBase, saveSettings, type StudySettings } from './settings';
 import { pdfFitMode, readingView } from './session.ts';
 import { applySettings, type SettingsControls } from './settings-view.ts';
 import { clockLabel, StudyTimer } from './timer';
@@ -1060,6 +1060,8 @@ function changeSettings(next: StudySettings, errorNode = settingsError): boolean
 }
 
 function resolvedTheme(theme: StudySettings['theme']): 'dark' | 'light' {
+  const palette = paletteBase(settings.accent);
+  if (palette) return palette;
   if (theme !== 'system') return theme;
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }

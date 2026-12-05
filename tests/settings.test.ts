@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadSettings, saveSettings } from '../src/settings.ts';
+import { loadSettings, paletteBase, saveSettings } from '../src/settings.ts';
 
 test('study settings persist validated values and recover from malformed storage', () => {
   const values = new Map<string, string>();
@@ -39,4 +39,10 @@ test('study settings persist validated values and recover from malformed storage
   assert.deepEqual(loadSettings({ getItem: () => '{"accent":"bad","paper":"night","motion":"reduced"}' }), {
     ...defaults, paper: 'night', motion: 'reduced',
   });
+
+  saveSettings({ ...changed, accent: 'botanical' }, storage);
+  assert.equal(loadSettings(storage).accent, 'botanical');
+  assert.equal(paletteBase('botanical'), 'light');
+  assert.equal(paletteBase('obsidian'), 'dark');
+  assert.equal(paletteBase('ochre'), undefined);
 });

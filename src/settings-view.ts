@@ -1,4 +1,4 @@
-import type { StudySettings } from './settings';
+import { paletteBase, type StudySettings } from './settings';
 
 export interface SettingsControls {
   defaultMinutes: HTMLSelectElement;
@@ -27,7 +27,9 @@ export function applySettings(settings: StudySettings, controls: SettingsControl
   controls.defaultMinutes.value = String(settings.defaultMinutes);
   controls.timerSelect.value = String(settings.defaultMinutes);
   controls.showCountdown.checked = settings.showCountdown;
-  controls.themeSelect.value = settings.theme;
+  const palette = paletteBase(settings.accent);
+  controls.themeSelect.value = palette ?? settings.theme;
+  controls.themeSelect.disabled = Boolean(palette);
   controls.accentSelect.value = settings.accent;
   controls.paperSelect.value = settings.paper;
   controls.motionSelect.value = settings.motion;

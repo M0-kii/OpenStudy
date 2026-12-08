@@ -1,4 +1,4 @@
-import { paletteBase, type StudySettings } from './settings';
+import { effectiveAccent, paletteBase, type StudySettings } from './settings';
 
 export interface SettingsControls {
   defaultMinutes: HTMLSelectElement;
@@ -6,10 +6,14 @@ export interface SettingsControls {
   showCountdown: HTMLInputElement;
   themeInputs: HTMLInputElement[];
   themeModeInputs: HTMLInputElement[];
+  autoTheme: HTMLInputElement;
+  dayAccent: HTMLSelectElement;
+  nightAccent: HTMLSelectElement;
   paperSelect: HTMLSelectElement;
   motionSelect: HTMLSelectElement;
   continuousPdf: HTMLInputElement;
   readerContinuousPdf: HTMLInputElement;
+  pdfNight: HTMLInputElement;
   breakMinutes: HTMLSelectElement;
   longBreakEvery: HTMLSelectElement;
   blockAppSwitching: HTMLInputElement;
@@ -27,17 +31,22 @@ export function applySettings(settings: StudySettings, controls: SettingsControl
   controls.defaultMinutes.value = String(settings.defaultMinutes);
   controls.timerSelect.value = String(settings.defaultMinutes);
   controls.showCountdown.checked = settings.showCountdown;
-  const palette = paletteBase(settings.accent);
-  const base = palette ?? settings.theme;
+  const accent = effectiveAccent(settings, window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const palette = paletteBase(accent);
+  const base = palette ?? (settings.autoTheme ? 'system' : settings.theme);
   for (const input of controls.themeModeInputs) {
     input.checked = input.value === base;
-    input.disabled = Boolean(palette);
+    input.disabled = Boolean(palette) || settings.autoTheme;
   }
-  for (const input of controls.themeInputs) input.checked = input.value === settings.accent;
+  for (const input of controls.themeInputs) input.checked = input.value === accent;
+  controls.autoTheme.checked = settings.autoTheme;
+  controls.dayAccent.value = settings.dayAccent;
+  controls.nightAccent.value = settings.nightAccent;
   controls.paperSelect.value = settings.paper;
   controls.motionSelect.value = settings.motion;
   controls.continuousPdf.checked = settings.pdfContinuous;
   controls.readerContinuousPdf.checked = settings.pdfContinuous;
+  controls.pdfNight.checked = settings.pdfNight;
   controls.breakMinutes.value = String(settings.breakMinutes);
   controls.longBreakEvery.value = String(settings.longBreakEvery);
   controls.blockAppSwitching.checked = settings.blockAppSwitching;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadSettings, paletteBase, saveSettings } from '../src/settings.ts';
+import { effectiveAccent, loadSettings, paletteBase, saveSettings } from '../src/settings.ts';
 
 test('study settings persist validated values and recover from malformed storage', () => {
   const values = new Map<string, string>();
@@ -14,6 +14,7 @@ test('study settings persist validated values and recover from malformed storage
     theme: 'dark', accent: 'ochre', paper: 'paper', motion: 'full',
     breakMinutes: 5, longBreakEvery: 4,
     blockAppSwitching: false, batteryAlerts: true, batteryAlarm: true,
+    pdfNight: false, autoTheme: false, dayAccent: 'warm', nightAccent: 'midnight',
   };
   assert.deepEqual(loadSettings(storage), defaults);
 
@@ -22,9 +23,14 @@ test('study settings persist validated values and recover from malformed storage
     theme: 'system', accent: 'sage', paper: 'sepia', motion: 'reduced',
     breakMinutes: 15, longBreakEvery: 2,
     blockAppSwitching: true, batteryAlerts: false, batteryAlarm: false,
+    pdfNight: true, autoTheme: true, dayAccent: 'daylight', nightAccent: 'obsidian',
   } as const;
   saveSettings(changed, storage);
   assert.deepEqual(loadSettings(storage), changed);
+
+  assert.equal(effectiveAccent(changed, false), 'daylight');
+  assert.equal(effectiveAccent(changed, true), 'obsidian');
+  assert.equal(effectiveAccent({ ...changed, autoTheme: false }, true), 'sage');
 
   assert.deepEqual(loadSettings({ getItem: () => '{bad json' }), defaults);
   assert.deepEqual(loadSettings({ getItem: () => { throw new Error('Unavailable'); } }), defaults);

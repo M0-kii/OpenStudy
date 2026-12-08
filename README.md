@@ -4,11 +4,12 @@ OpenStudy is a desktop reading space for PDFs, EPUBs, and Markdown files. Open a
 
 - **Continue reading** returns to your last page, passage, or scroll position in one click. **Recent files** keeps a separate history for each document. Use **Locate file** if a document has moved.
 - Move the pointer to the top edge to reveal the reading toolbar. Pin **Contents** beside the document or use **Ctrl+F** (**⌘F** on Mac) to find text and move between matches.
-- PDFs start at **Fit page** in paged mode and **Fit width** in continuous mode. Open **Reading options** to change the fit, or use **+** and **−** to set your own zoom. Each PDF remembers its layout.
+- PDFs start at **Fit page** in paged mode and **Fit width** in continuous mode. Open **Reading options** to change the fit, or use **+** and **−** to set your own zoom. Each PDF remembers its layout. EPUB text size and line spacing are adjustable, and PDF pages can be inverted for night reading.
 - Open **Session controls** at the bottom right to take a break or end the session. **Esc** leaves reading mode and pauses the optional timer when menus are closed.
-- **Look up later** saves a note with a link to the current reading position. **Forget document** in the command palette or a recent file's context menu removes a document from the library and revokes its file access.
+- **Look up later** saves a note with a link to the current reading position. Search notes and highlights across the library from the command palette (**Ctrl+K** / **⌘K**), then jump straight to the saved passage. **Forget document** in the command palette or a recent file's context menu removes a document from the library and revokes its file access.
 - Music controls in the reading toolbar, on the break screen and in the command palette send global play, pause and skip keys to your music player without leaving OpenStudy. Your keyboard's media keys work too. On macOS, allow Accessibility access when asked; on Wayland, ydotool needs access to `/dev/uinput`.
 - Progress, notes, and PDF links stay on your device. PDFs opened from links need a connection when reopened.
+- OpenStudy checks GitHub for a newer release at startup and can open its release page. An automatic JSON backup of the library, settings and reading history is written to the app data folder every few minutes; restore it under **Settings → Data**.
 
 ## Downloads
 
@@ -16,7 +17,7 @@ Download the installer for your system from [GitHub Releases](https://github.com
 
 ## Notification settings
 
-Open **Settings** from the sidebar. Under **Appearance**, pick a theme card — each shows its accent, background and surface colors — or choose a base appearance and a classic accent; set the paper tone for EPUB and Markdown documents; and reduce motion. Under **Study sessions**, set a default session length, show or hide the countdown, or stack PDF pages for continuous scrolling.
+Open **Settings** from the sidebar. Under **Appearance**, pick a theme card — each shows its accent, background and surface colors — or choose a base appearance and a classic accent; set the paper tone for EPUB and Markdown documents; reduce motion; and match system dark mode with a separate day and night palette. Under **Study sessions**, set a default session length, show or hide the countdown, stack PDF pages for continuous scrolling, or invert PDF pages for night reading.
 
 On Windows 11 and KDE Plasma, enable your desktop’s fullscreen Do Not Disturb rule. On macOS, add OpenStudy to a Focus schedule. That schedule follows the active app and can stay on during a windowed break. On GNOME, use the Do Not Disturb switch in the notification list.
 

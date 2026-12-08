@@ -76,6 +76,7 @@
           </header>
           <div class="launcher-feedback">
             <p id="launcher-error" class="form-error" role="alert" hidden></p>
+            <p id="update-notice" class="launcher-update" role="status" hidden><button type="button" id="update-action" class="quiet-button"></button></p>
             <div class="setup-actions">
               <button type="button" id="retry-online" class="button button-outline" hidden>Retry</button>
               <button type="button" id="reconnect-document" class="quiet-button" hidden>Locate file</button>
@@ -473,6 +474,12 @@
                     </span>
                   </label>
                 </div>
+                <div class="theme-schedule">
+                  <label class="inline-option"><input type="checkbox" id="auto-theme" />Match system dark mode</label>
+                  <label class="theme-slot"><span>Day</span><select id="day-accent" aria-label="Day palette"></select></label>
+                  <label class="theme-slot"><span>Night</span><select id="night-accent" aria-label="Night palette"></select></label>
+                </div>
+                <p class="theme-schedule-note">Uses your system's light and dark setting to switch between the day and night palettes.</p>
               </div>
             </div>
             <div class="setting-row">
@@ -592,6 +599,20 @@
               <button type="button" id="import-library" class="button button-outline">Import</button>
             </div>
             <input type="file" id="import-library-file" accept=".json,application/json" hidden />
+            <div class="setting-row" id="auto-backup-row">
+              <div class="setting-copy">
+                <label>Automatic backup</label>
+                <p>A copy is written to the app data folder every few minutes. <span id="auto-backup-status"></span></p>
+              </div>
+              <button type="button" id="restore-backup" class="button button-outline">Restore</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy">
+                <label>Updates</label>
+                <p id="update-status" role="status">Checks GitHub for new releases when OpenStudy starts.</p>
+              </div>
+              <button type="button" id="check-update" class="button button-outline">Check now</button>
+            </div>
             <p id="library-backup-status" class="settings-note" role="status"></p>
           </section>
         </section>
@@ -676,8 +697,17 @@
           <button type="button" id="fit-width" class="button button-outline" aria-pressed="false">Fit width</button>
         </div>
         <label class="inline-option"><input type="checkbox" id="reader-continuous-pdf" />Scroll through PDF pages</label>
+        <label class="inline-option"><input type="checkbox" id="pdf-night" />Invert pages for night</label>
       </div>
       <div id="epub-options" class="epub-options" hidden>
+        <label for="font-size">Text size</label>
+        <select id="font-size">
+          <option value="16">Small</option>
+          <option value="18">Comfortable</option>
+          <option value="20" selected>Regular</option>
+          <option value="22">Large</option>
+          <option value="24">Extra large</option>
+        </select>
         <label for="line-height">Line spacing</label>
         <select id="line-height">
           <option value="1.35">Tight</option>

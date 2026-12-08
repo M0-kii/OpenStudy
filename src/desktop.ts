@@ -6,6 +6,7 @@ export type Selection = { name: string; path: string };
 export type DocumentSelection = Selection & { bytes: ArrayBuffer };
 export type Platform = 'windows' | 'macos' | 'linux' | 'browser';
 export type MediaAction = 'play_pause' | 'next' | 'previous';
+export interface UpdateInfo { current: string; latest: string; url: string }
 const maxDocumentBytes = 256 * 1024 * 1024;
 
 export function platform(): Platform {
@@ -31,6 +32,10 @@ export interface Desktop {
   setWindowTheme(theme: 'light' | 'dark'): Promise<void>;
   openNotificationSettings(): Promise<void>;
   getBatteryStatus(): Promise<BatteryStatus | null>;
+  checkUpdate(): Promise<UpdateInfo | null>;
+  openReleasePage(url: string): Promise<void>;
+  writeBackup(json: string): Promise<void>;
+  readBackup(): Promise<string | null>;
 }
 
 async function readNativeDocument(path: string): Promise<ArrayBuffer> {
@@ -190,6 +195,10 @@ const native: Desktop = {
   setWindowTheme(theme) { return getCurrentWindow().setTheme(theme); },
   openNotificationSettings() { return invoke('open_notification_settings'); },
   getBatteryStatus() { return invoke('get_battery_status'); },
+  checkUpdate() { return invoke<UpdateInfo | null>('check_update'); },
+  openReleasePage(url) { return invoke('open_release_page', { url }); },
+  writeBackup(json) { return invoke('write_backup', { json }); },
+  readBackup() { return invoke<string | null>('read_backup'); },
 };
 
 const browser: Desktop = {
@@ -228,6 +237,10 @@ const browser: Desktop = {
   async setWindowTheme() {},
   async openNotificationSettings() {},
   async getBatteryStatus() { return null; },
+  async checkUpdate() { return null; },
+  async openReleasePage() {},
+  async writeBackup() {},
+  async readBackup() { return null; },
 };
 
 export const desktop: Desktop = isTauri() ? native : browser;

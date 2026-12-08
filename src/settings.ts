@@ -38,6 +38,16 @@ export interface StudySettings {
   blockAppSwitching: boolean;
   batteryAlerts: boolean;
   batteryAlarm: boolean;
+  pdfNight: boolean;
+  autoTheme: boolean;
+  dayAccent: Accent;
+  nightAccent: Accent;
+}
+
+/** The accent the app is using right now; day/night pairing follows system dark mode. */
+export function effectiveAccent(settings: StudySettings, systemDark: boolean): Accent {
+  if (!settings.autoTheme) return settings.accent;
+  return systemDark ? settings.nightAccent : settings.dayAccent;
 }
 
 const key = 'openstudy.settings.v1';
@@ -55,6 +65,10 @@ const defaults: StudySettings = {
   blockAppSwitching: false,
   batteryAlerts: true,
   batteryAlarm: true,
+  pdfNight: false,
+  autoTheme: false,
+  dayAccent: 'warm',
+  nightAccent: 'midnight',
 };
 const minutePresets = [0, 15, 25, 45, 60];
 const breakPresets = [0, 5, 10, 15];
@@ -62,7 +76,7 @@ const cyclePresets = [0, 2, 3, 4];
 
 export function normalizeSettings(value: unknown): StudySettings {
   if (value === null || typeof value !== 'object') return { ...defaults };
-  const { defaultMinutes, showCountdown, pdfContinuous, sidebarCollapsed, theme, accent, paper, motion, breakMinutes, longBreakEvery, blockAppSwitching, batteryAlerts, batteryAlarm } = value as Partial<StudySettings>;
+  const { defaultMinutes, showCountdown, pdfContinuous, sidebarCollapsed, theme, accent, paper, motion, breakMinutes, longBreakEvery, blockAppSwitching, batteryAlerts, batteryAlarm, pdfNight, autoTheme, dayAccent, nightAccent } = value as Partial<StudySettings>;
   return {
     defaultMinutes: typeof defaultMinutes === 'number' && minutePresets.includes(defaultMinutes) ? defaultMinutes : defaults.defaultMinutes,
     showCountdown: typeof showCountdown === 'boolean' ? showCountdown : defaults.showCountdown,
@@ -77,6 +91,10 @@ export function normalizeSettings(value: unknown): StudySettings {
     blockAppSwitching: blockAppSwitching === true,
     batteryAlerts: batteryAlerts !== false,
     batteryAlarm: batteryAlarm !== false,
+    pdfNight: pdfNight === true,
+    autoTheme: autoTheme === true,
+    dayAccent: accents.includes(dayAccent as Accent) ? dayAccent as Accent : defaults.dayAccent,
+    nightAccent: accents.includes(nightAccent as Accent) ? nightAccent as Accent : defaults.nightAccent,
   };
 }
 

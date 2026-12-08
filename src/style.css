@@ -212,7 +212,7 @@ body:has(.reader:not([hidden])) .window-bar { display: none; }
 .workspace-loading p { min-width: 0; overflow-wrap: anywhere; }
 .launcher:has(:is(.session-setup, .continue-document):not([hidden])) .workspace-empty { display: none; }
 .settings > .form-error { margin: 12px var(--workspace-padding) 0; }
-.launcher-feedback:not(:has(> :is(#launcher-error, .workspace-loading):not([hidden]), .setup-actions button:not([hidden]))) { display: none; }
+.launcher-feedback:not(:has(> :is(#launcher-error, #update-notice, .workspace-loading):not([hidden]), .setup-actions button:not([hidden]))) { display: none; }
 .launcher-feedback { margin: 12px var(--workspace-padding) 0; }
 .launcher-feedback .setup-actions:has(button:not([hidden])) { margin-top: 8px; }
 .launcher-feedback .form-error { margin: 0; }
@@ -427,6 +427,12 @@ body:has(.reader:not([hidden])) .window-bar { display: none; }
 .theme-swatch-surface { background: var(--surface); }
 .theme-swatch-accent { background: var(--card-accent); }
 .theme-card-name { font-size: .84rem; font-weight: 600; line-height: 1.25; }
+.theme-schedule { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.theme-slot { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .86rem; }
+.theme-slot select { min-height: 32px; }
+.theme-schedule-note { margin: 0; color: var(--muted); font-size: .82rem; }
+.launcher-update { margin: 8px 0 0; font-size: .9rem; }
+.launcher-update .quiet-button { min-height: 30px; padding-inline: 0; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Classic accent previews; light values match the light theme. */
 .theme-card[data-value='ochre'] { --card-accent: #d8b26a; }

@@ -25,6 +25,15 @@
   height: 100%;
 }
 
+[data-pdf-night='true'] .pdf-page {
+  background: #15171a;
+  outline-color: #2c2f34;
+}
+
+[data-pdf-night='true'] .pdf-page canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
+
 .epub-book {
   height: 100%;
   max-width: 100%;

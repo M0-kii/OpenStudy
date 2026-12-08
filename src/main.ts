@@ -3,14 +3,14 @@ import './style.css';
 import './bars.css';
 import { playChime, primeAlarm } from './alarm';
 import { batteryAlertLevel } from './battery';
-import { desktop, platform, type DocumentSelection, type MediaAction } from './desktop';
+import { desktop, platform, type DocumentSelection, type MediaAction, type UpdateInfo } from './desktop';
 import { setHighlights, highlightColors, type SavedHighlight } from './highlights.ts';
 import { addReading, lastDays, loadHistory, normalizeHistory, readingStreak, saveHistory } from './history.ts';
 import { loadLibrary, normalizeLibrary, recoverLibrary, reconnectDocument, saveLibrary, takeLibraryWarning, type SavedDocument } from './library';
 import { openReader, previewDocument, type DocumentKind, type FindDirection, type FindResult, type PdfFit, type Reader, type ReaderContentsEntry, type ReaderState, type ReadingPosition } from './readers';
 import { FindLifecycle } from './readers/find-lifecycle.ts';
 import { setPaper } from './paper.ts';
-import { loadSettings, normalizeSettings, paletteBase, saveSettings, type StudySettings } from './settings';
+import { effectiveAccent, loadSettings, normalizeSettings, paletteBase, saveSettings, type StudySettings } from './settings';
 import { pdfFitMode, readingView } from './session.ts';
 import { applySettings, type SettingsControls } from './settings-view.ts';
 import { clockLabel, StudyTimer } from './timer';
@@ -60,6 +60,13 @@ const blockAppSwitching = element<HTMLInputElement>('block-app-switching');
 const batteryAlerts = element<HTMLInputElement>('battery-alerts');
 const batteryAlarm = element<HTMLInputElement>('battery-alarm');
 const readerContinuousPdf = element<HTMLInputElement>('reader-continuous-pdf');
+const pdfNight = element<HTMLInputElement>('pdf-night');
+const fontSizeSelect = element<HTMLSelectElement>('font-size');
+const autoTheme = element<HTMLInputElement>('auto-theme');
+const dayAccent = element<HTMLSelectElement>('day-accent');
+const nightAccent = element<HTMLSelectElement>('night-accent');
+const updateNotice = element('update-notice');
+const updateAction = button('update-action');
 const pdfPageJump = element<HTMLFormElement>('pdf-page-jump');
 const readerPage = element<HTMLInputElement>('reader-page');
 const readerProgress = element<HTMLInputElement>('reader-progress');
@@ -115,17 +122,19 @@ if (os === 'browser') {
 }
 
 const controls: SettingsControls = {
-  defaultMinutes, timerSelect, showCountdown, themeInputs, themeModeInputs, paperSelect, motionSelect,
-  continuousPdf, readerContinuousPdf, breakMinutes, longBreakEvery, blockAppSwitching, batteryAlerts, batteryAlarm, sidebarToggle, workspace,
+  defaultMinutes, timerSelect, showCountdown, themeInputs, themeModeInputs, autoTheme, dayAccent, nightAccent, paperSelect, motionSelect,
+  continuousPdf, readerContinuousPdf, pdfNight, breakMinutes, longBreakEvery, blockAppSwitching, batteryAlerts, batteryAlarm, sidebarToggle, workspace,
   sidebarCollapseIcon: element('sidebar-collapse-icon'),
   sidebarExpandIcon: element('sidebar-expand-icon'),
-  setTheme: (theme) => applyAppearance(theme),
+  setTheme: () => applyAppearance(),
   setPreferences: (next) => {
-    document.documentElement.dataset.accent = next.accent;
-    if (paletteBase(next.accent)) document.documentElement.dataset.palette = next.accent;
+    const accent = effectiveAccent(next, systemDark());
+    document.documentElement.dataset.accent = accent;
+    if (paletteBase(accent)) document.documentElement.dataset.palette = accent;
     else delete document.documentElement.dataset.palette;
     document.documentElement.dataset.paper = next.paper;
     document.documentElement.dataset.motion = next.motion;
+    document.documentElement.dataset.pdfNight = String(next.pdfNight);
     setPaper(next.paper);
   },
 };
@@ -550,6 +559,11 @@ function updateReading(state: ReaderState): void {
   button('next-page').disabled = !view.canNext;
   element('zoom-level').textContent = view.zoomLabel;
   if (view.epubLayout) {
+    const size = String(view.epubLayout.fontSize);
+    if (!Array.from(fontSizeSelect.options).some((option) => option.value === size)) {
+      fontSizeSelect.append(new Option(`${size}px`, size));
+    }
+    fontSizeSelect.value = size;
     element<HTMLSelectElement>('line-height').value = String(view.epubLayout.lineHeight);
     element<HTMLSelectElement>('reading-width').value = String(view.epubLayout.width);
   }
@@ -1061,15 +1075,19 @@ function changeSettings(next: StudySettings, errorNode = settingsError): boolean
   }
 }
 
-function resolvedTheme(theme: StudySettings['theme']): 'dark' | 'light' {
-  const palette = paletteBase(settings.accent);
-  if (palette) return palette;
-  if (theme !== 'system') return theme;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+function systemDark(): boolean {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-function applyAppearance(theme = settings.theme): void {
-  const resolved = resolvedTheme(theme);
+function resolvedTheme(): 'dark' | 'light' {
+  const palette = paletteBase(effectiveAccent(settings, systemDark()));
+  if (palette) return palette;
+  if (settings.autoTheme || settings.theme === 'system') return systemDark() ? 'dark' : 'light';
+  return settings.theme;
+}
+
+function applyAppearance(): void {
+  const resolved = resolvedTheme();
   if (document.documentElement.dataset.theme === resolved) return;
   document.documentElement.dataset.theme = resolved;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'light' ? '#fafafa' : '#0a0a0a');
@@ -1282,6 +1300,14 @@ async function runMusic(action: MediaAction): Promise<void> {
   }
 }
 
+function openSavedLocation(entry: SavedDocument, position: ReadingPosition): void {
+  if (screen === 'reader' && selection?.document === entry) {
+    void readerAction((active) => active.goTo(position));
+    return;
+  }
+  if (screen === 'launcher') void startSession(entry, position, settings.defaultMinutes);
+}
+
 function paletteCommands(): PaletteCommand[] {
   const mod = os === 'macos' ? '⌘' : 'Ctrl+';
   const commands: PaletteCommand[] = [
@@ -1315,6 +1341,17 @@ function paletteCommands(): PaletteCommand[] {
     }
     const current = selection?.document;
     if (current) commands.push({ label: `Forget ${current.title}`, hint: 'Remove from library', run: () => void forgetDocument(current) });
+  }
+  const searchable = screen === 'reader'
+    ? selection ? [selection.document] : []
+    : screen === 'launcher' ? library : [];
+  for (const entry of searchable) {
+    for (const note of entry.notes) {
+      commands.push({ label: note.text, hint: `Note · ${entry.title}`, run: () => openSavedLocation(entry, note.position) });
+    }
+    for (const highlight of entry.highlights ?? []) {
+      commands.push({ label: highlight.text, hint: `Highlight · ${entry.title}`, run: () => openSavedLocation(entry, highlight.position) });
+    }
   }
   return commands;
 }
@@ -1393,6 +1430,9 @@ readerContinuousPdf.addEventListener('change', async () => {
 element<HTMLSelectElement>('line-height').addEventListener('change', (event) => {
   const lineHeight = Number((event.target as HTMLSelectElement).value);
   void readerAction((active) => active.setEpubLayout({ lineHeight }));
+});
+fontSizeSelect.addEventListener('change', () => {
+  void readerAction((active) => active.setEpubLayout({ fontSize: Number(fontSizeSelect.value) }));
 });
 element<HTMLSelectElement>('reading-width').addEventListener('change', (event) => {
   const width = Number((event.target as HTMLSelectElement).value);
@@ -1607,21 +1647,34 @@ element('launcher-notifications').textContent = notificationCopy();
 osSettingsButton.hidden = os !== 'windows';
 button('launcher-os-settings').hidden = os !== 'windows';
 element('windows-focus-setting').hidden = os !== 'windows';
+for (const select of [dayAccent, nightAccent]) {
+  for (const input of themeInputs) {
+    const card = input.closest('.theme-card');
+    const option = document.createElement('option');
+    option.value = input.value;
+    option.textContent = card?.querySelector('.theme-card-name')?.textContent ?? input.value;
+    select.append(option);
+  }
+}
 applySettings(settings, controls);
 defaultMinutes.addEventListener('change', () => changeSettings({ ...settings, defaultMinutes: Number(defaultMinutes.value) }));
 showCountdown.addEventListener('change', () => changeSettings({ ...settings, showCountdown: showCountdown.checked }));
 themeInputs.forEach((input) => input.addEventListener('change', () => {
-  if (input.checked) changeSettings({ ...settings, accent: input.value as StudySettings['accent'] });
+  if (input.checked) changeSettings({ ...settings, autoTheme: false, accent: input.value as StudySettings['accent'] });
 }));
 themeModeInputs.forEach((input) => input.addEventListener('change', () => {
   if (input.checked) changeSettings({ ...settings, theme: input.value as StudySettings['theme'] });
 }));
 paperSelect.addEventListener('change', () => changeSettings({ ...settings, paper: paperSelect.value as StudySettings['paper'] }));
 motionSelect.addEventListener('change', () => changeSettings({ ...settings, motion: motionSelect.value as StudySettings['motion'] }));
+autoTheme.addEventListener('change', () => changeSettings({ ...settings, autoTheme: autoTheme.checked }));
+dayAccent.addEventListener('change', () => changeSettings({ ...settings, dayAccent: dayAccent.value as StudySettings['accent'] }));
+nightAccent.addEventListener('change', () => changeSettings({ ...settings, nightAccent: nightAccent.value as StudySettings['accent'] }));
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-  if (settings.theme === 'system') applyAppearance('system');
+  if (settings.autoTheme || settings.theme === 'system') applySettings(settings, controls);
 });
 continuousPdf.addEventListener('change', () => changeSettings({ ...settings, pdfContinuous: continuousPdf.checked }));
+pdfNight.addEventListener('change', () => changeSettings({ ...settings, pdfNight: pdfNight.checked }));
 breakMinutes.addEventListener('change', () => changeSettings({ ...settings, breakMinutes: Number(breakMinutes.value) }));
 longBreakEvery.addEventListener('change', () => changeSettings({ ...settings, longBreakEvery: Number(longBreakEvery.value) }));
 blockAppSwitching.addEventListener('change', () => changeSettings({ ...settings, blockAppSwitching: blockAppSwitching.checked }));
@@ -1642,6 +1695,43 @@ button('export-library').addEventListener('click', () => {
   element('library-backup-status').textContent = 'Export saved.';
 });
 
+function applyBackup(parsed: unknown, verb = 'Imported'): string {
+  if (!parsed || typeof parsed !== 'object' || (parsed as Record<string, unknown>).version !== 1) throw new Error('Unsupported export version');
+  const payload = parsed as Record<string, unknown>;
+  const incoming = normalizeLibrary(payload.library);
+  const libraryWarning = takeLibraryWarning();
+  const known = new Set(library.map((entry) => entry.path));
+  const added: SavedDocument[] = [];
+  for (const entry of incoming) {
+    if (known.has(entry.path)) continue;
+    known.add(entry.path);
+    added.push(entry);
+  }
+  library = [...library, ...added];
+  saveLibrary(library);
+
+  const byDate = new Map(history.map((day) => [day.date, day]));
+  for (const day of normalizeHistory(payload.history)) {
+    const existing = byDate.get(day.date);
+    if (existing) {
+      const documents = { ...existing.documents };
+      for (const [name, seconds] of Object.entries(day.documents)) documents[name] = (documents[name] ?? 0) + seconds;
+      byDate.set(day.date, { date: day.date, seconds: existing.seconds + day.seconds, documents });
+    } else byDate.set(day.date, day);
+  }
+  history = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-365);
+  saveHistory(history);
+
+  if (payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
+    settings = normalizeSettings(payload.settings);
+    try { saveSettings(settings); } catch (error) { console.error(error); }
+    applySettings(settings, controls);
+  }
+
+  renderLibrary();
+  return `${verb} ${added.length} document${added.length === 1 ? '' : 's'}.${libraryWarning ? ` ${libraryWarning}` : ''}`;
+}
+
 const importFile = element<HTMLInputElement>('import-library-file');
 button('import-library').addEventListener('click', () => importFile.click());
 importFile.addEventListener('change', async () => {
@@ -1649,46 +1739,75 @@ importFile.addEventListener('change', async () => {
   if (!file) return;
   const status = element('library-backup-status');
   try {
-    const parsed: unknown = JSON.parse(await file.text());
-    if (!parsed || typeof parsed !== 'object' || (parsed as Record<string, unknown>).version !== 1) throw new Error('Unsupported export version');
-    const payload = parsed as Record<string, unknown>;
-    const incoming = normalizeLibrary(payload.library);
-    const libraryWarning = takeLibraryWarning();
-    const known = new Set(library.map((entry) => entry.path));
-    const added: SavedDocument[] = [];
-    for (const entry of incoming) {
-      if (known.has(entry.path)) continue;
-      known.add(entry.path);
-      added.push(entry);
-    }
-    library = [...library, ...added];
-    saveLibrary(library);
-
-    const byDate = new Map(history.map((day) => [day.date, day]));
-    for (const day of normalizeHistory(payload.history)) {
-      const existing = byDate.get(day.date);
-      if (existing) {
-        const documents = { ...existing.documents };
-        for (const [name, seconds] of Object.entries(day.documents)) documents[name] = (documents[name] ?? 0) + seconds;
-        byDate.set(day.date, { date: day.date, seconds: existing.seconds + day.seconds, documents });
-      } else byDate.set(day.date, day);
-    }
-    history = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-365);
-    saveHistory(history);
-
-    if (payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
-      settings = normalizeSettings(payload.settings);
-      try { saveSettings(settings); } catch (error) { console.error(error); }
-      applySettings(settings, controls);
-    }
-
-    renderLibrary();
-    status.textContent = `Imported ${added.length} document${added.length === 1 ? '' : 's'}.${libraryWarning ? ` ${libraryWarning}` : ''}`;
+    status.textContent = applyBackup(JSON.parse(await file.text()));
   } catch {
     status.textContent = 'That file could not be read as a library export.';
   }
   importFile.value = '';
 });
+
+button('restore-backup').addEventListener('click', async () => {
+  const status = element('library-backup-status');
+  try {
+    const json = await desktop.readBackup();
+    if (!json) {
+      status.textContent = 'No automatic backup yet.';
+      return;
+    }
+    status.textContent = applyBackup(JSON.parse(json), 'Restored');
+    void writeBackupNow();
+  } catch {
+    status.textContent = 'That backup could not be restored.';
+  }
+});
+
+let availableUpdate: UpdateInfo | undefined;
+
+async function checkForUpdate(manual = false): Promise<void> {
+  const status = element('update-status');
+  if (os === 'browser') {
+    if (manual) status.textContent = 'Update checks run in the desktop app.';
+    return;
+  }
+  const action = button('check-update');
+  if (manual) {
+    action.disabled = true;
+    status.textContent = 'Checking GitHub for a new release…';
+  }
+  try {
+    const info = await desktop.checkUpdate();
+    availableUpdate = info ?? undefined;
+    updateNotice.hidden = !info;
+    if (info) {
+      status.textContent = `Version ${info.latest} is available (you have ${info.current}).`;
+      updateAction.textContent = `Update to ${info.latest}`;
+    } else if (manual) {
+      status.textContent = 'OpenStudy is up to date.';
+    }
+  } catch {
+    if (manual) status.textContent = 'Could not reach GitHub. Try again later.';
+  } finally {
+    if (manual) action.disabled = false;
+  }
+}
+
+button('check-update').addEventListener('click', () => void checkForUpdate(true));
+updateAction.addEventListener('click', () => {
+  if (!availableUpdate) return;
+  void desktop.openReleasePage(availableUpdate.url).catch(() => showError(launcherError, 'Could not open the release page.'));
+});
+
+async function writeBackupNow(): Promise<void> {
+  if (os === 'browser' || !canSave) return;
+  const status = element('auto-backup-status');
+  try {
+    await desktop.writeBackup(JSON.stringify({ version: 1, library, settings, history }));
+    status.textContent = `Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`;
+  } catch (error) {
+    console.error(error);
+    status.textContent = 'Backup failed.';
+  }
+}
 sidebarToggle.addEventListener('click', () => {
   const errorNode = screen === 'settings' ? settingsError : screen === 'break' ? breakError : launcherError;
   changeSettings({ ...settings, sidebarCollapsed: !settings.sidebarCollapsed }, errorNode);
@@ -1983,3 +2102,20 @@ try {
   }
 }
 setBusy(false);
+
+async function startBackgroundTasks(): Promise<void> {
+  if (os === 'browser') {
+    element('auto-backup-row').hidden = true;
+    return;
+  }
+  const status = element('auto-backup-status');
+  try {
+    status.textContent = (await desktop.readBackup()) ? 'Ready to restore.' : 'No backup yet.';
+  } catch {
+    status.textContent = '';
+  }
+  void writeBackupNow();
+  setInterval(() => void writeBackupNow(), 3 * 60_000);
+  void checkForUpdate();
+}
+void startBackgroundTasks();

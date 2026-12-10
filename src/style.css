@@ -791,8 +791,13 @@ dialog.command-palette { top: 12vh; bottom: auto; width: min(520px, calc(100% - 
     transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out),
       transform 100ms var(--ease-out);
   }
-  .button:not(:disabled):active, .quiet-button:not(:disabled):active, .icon-button:not(:disabled):active { transform: scale(.97); }
-  .button-primary:not(:disabled):hover { transform: translateY(-1px); }
+  .button:not(:disabled):active, .quiet-button:not(:disabled):active, .icon-button:not(:disabled):active {
+    transform: scale(.97);
+    transition-duration: 160ms;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .button-primary:not(:disabled):hover { transform: translateY(-1px); }
+  }
 
   .reader-toolbar, .reader-session-card, .window-menu, .context-menu {
     transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
@@ -807,6 +812,9 @@ dialog.command-palette { top: 12vh; bottom: auto; width: min(520px, calc(100% - 
   }
   dialog[open] { animation: dialog-in var(--duration-normal) var(--ease-out) both; }
   dialog[open]::backdrop { animation: backdrop-in var(--duration-normal) var(--ease-out) both; }
+  /* The palette opens hundreds of times a day via Ctrl+K — it appears instantly. */
+  #command-palette, #command-palette::backdrop { animation: none; }
+  .reader-panel:not([hidden]) { animation: panel-in var(--duration-normal) var(--ease-out) both; }
   .battery-alert:not([hidden]) { animation: toast-in var(--duration-normal) var(--ease-out) both; }
   .setting-row { animation: row-in var(--duration-normal) var(--ease-out) both; }
   .setting-row:nth-child(2) { animation-delay: 30ms; }
@@ -828,6 +836,10 @@ dialog.command-palette { top: 12vh; bottom: auto; width: min(520px, calc(100% - 
   to { opacity: 1; transform: none; }
 }
 @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes toast-in {
   from { opacity: 0; transform: translateX(-10px); }
   to { opacity: 1; transform: none; }

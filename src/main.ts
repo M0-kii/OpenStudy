@@ -22,7 +22,7 @@ import { loadSettings, presentationFor, saveSettings, type StudySettings } from 
 import { pdfFitMode, readingView } from './session.ts';
 import { applySettings, bindSettingsControls, type SettingsControls } from './settings-view.ts';
 import { clockLabel, StudyTimer } from './timer';
-import { bindContextMenu, copyText, disclosure, drawIcons, setPlayIcon, type ContextCommand, type ContextTarget } from './window-ui';
+import { bindContextMenu, closeDialogAnimated, copyText, disclosure, drawIcons, setPlayIcon, type ContextCommand, type ContextTarget } from './window-ui';
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -121,6 +121,13 @@ if (os === 'macos') {
   element('shortcut-palette').textContent = '⌘K';
 }
 drawIcons();
+document.addEventListener('cancel', (event) => {
+  const dialog = event.target;
+  if (dialog instanceof HTMLDialogElement) {
+    event.preventDefault();
+    closeDialogAnimated(dialog);
+  }
+}, true);
 for (const control of document.querySelectorAll<HTMLButtonElement>('[data-music]')) {
   control.addEventListener('click', () => void runMusic(control.dataset.music as MediaAction));
 }
@@ -513,7 +520,7 @@ async function forgetDocument(entry: SavedDocument): Promise<void> {
       reconnectButton.hidden = retryOnlineButton.hidden = true;
       retryOnline = undefined;
     }
-    if (notesDialog.open && notesEntry === entry) notesDialog.close();
+    if (notesDialog.open && notesEntry === entry) closeDialogAnimated(notesDialog);
     renderLibrary();
   } catch (error) {
     showError(launcherError, error instanceof Error ? error.message : 'Could not remove this document.');
@@ -927,7 +934,7 @@ function showNotes(entry = selection?.document): void {
   button('export-notes').disabled = notes.length === 0 && !entry.bookmarks?.length && !entry.highlights?.length;
 
   async function jumpTo(position: ReadingPosition): Promise<void> {
-    notesDialog.close();
+    closeDialogAnimated(notesDialog);
     if (screen === 'launcher') {
       const target = position.kind === 'pdf' && doc.position?.kind === 'pdf'
         ? { ...position, fit: doc.position.fit, zoom: doc.position.zoom }
@@ -1166,7 +1173,7 @@ reconnectButton.addEventListener('click', () => {
 });
 button('cancel-link').addEventListener('click', () => {
   onlineRequest?.abort();
-  linkDialog.close();
+  closeDialogAnimated(linkDialog);
   if (!busy) (replacementLink ? reconnectButton : openSourceToggle).focus();
 });
 linkDialog.addEventListener('cancel', () => onlineRequest?.abort());
@@ -1204,7 +1211,7 @@ element('link-form').addEventListener('submit', async (event) => {
   linkInput.readOnly = submit.disabled = false;
   showError(element('link-status'));
   if (opened) {
-    linkDialog.close();
+    closeDialogAnimated(linkDialog);
     button('start-session').focus();
   } else if (linkDialog.open) submit.focus();
   else openSourceToggle.focus();
@@ -1255,7 +1262,7 @@ for (const fit of ['page', 'width'] as const) {
   button(`fit-${fit}`).addEventListener('click', () => {
     void readerAction(async (active) => {
       if (active.kind === 'pdf') await active.setPdfFit(fit);
-      optionsDialog.close();
+      closeDialogAnimated(optionsDialog);
       viewport.focus();
     });
   });
@@ -1269,13 +1276,13 @@ button('reader-options').addEventListener('click', () => {
   }
   optionsDialog.showModal();
 });
-button('close-options').addEventListener('click', () => optionsDialog.close());
+button('close-options').addEventListener('click', () => closeDialogAnimated(optionsDialog));
 
 function showShortcuts(): void {
   shortcutsDialog.showModal();
   button('close-shortcuts').focus();
 }
-button('close-shortcuts').addEventListener('click', () => shortcutsDialog.close());
+button('close-shortcuts').addEventListener('click', () => closeDialogAnimated(shortcutsDialog));
 
 function musicFeedback(message: string): void {
   const node = screen === 'reader' ? element('music-status') : screen === 'break' ? element('break-music-status') : undefined;
@@ -1671,14 +1678,14 @@ element('note-form').addEventListener('submit', (event) => {
     return;
   }
   showError(readerError);
-  noteDialog.close();
+  closeDialogAnimated(noteDialog);
 });
-button('cancel-note').addEventListener('click', () => noteDialog.close());
+button('cancel-note').addEventListener('click', () => closeDialogAnimated(noteDialog));
 button('review-notes').addEventListener('click', () => showNotes());
 button('launcher-review-notes').addEventListener('click', () => showNotes());
 button('break-review-notes').addEventListener('click', () => showNotes());
 button('continue-review-notes').addEventListener('click', () => showNotes(lastDocument));
-button('close-notes').addEventListener('click', () => notesDialog.close());
+button('close-notes').addEventListener('click', () => closeDialogAnimated(notesDialog));
 button('export-notes').addEventListener('click', exportNotes);
 
 const notificationsDescription = element('notifications-description');

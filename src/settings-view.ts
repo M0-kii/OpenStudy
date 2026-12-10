@@ -61,9 +61,25 @@ export function applySettings(settings: StudySettings, controls: SettingsControl
   controls.sidebarExpandIcon.hidden = !settings.sidebarCollapsed;
   if (controls.workspace) controls.workspace.dataset.sidebar = settings.sidebarCollapsed ? 'collapsed' : 'expanded';
 
-  controls.setTheme(settings.theme);
-  controls.setPreferences(settings);
+  const applyPresentation = () => {
+    controls.setTheme(settings.theme);
+    controls.setPreferences(settings);
+  };
+  const signature = `${presentation.accent}|${presentation.resolvedTheme}|${presentation.palette ?? ''}|${settings.paper}|${settings.pdfNight}|${settings.motion}`;
+  const viewTransitionDocument = document as Document & { startViewTransition?: (callback: () => void) => unknown };
+  const reducedMotion = settings.motion === 'reduced'
+    || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!lastPresentationSignature) {
+    applyPresentation();
+  } else if (viewTransitionDocument.startViewTransition && !reducedMotion && signature !== lastPresentationSignature) {
+    viewTransitionDocument.startViewTransition(applyPresentation);
+  } else {
+    applyPresentation();
+  }
+  lastPresentationSignature = signature;
 }
+
+let lastPresentationSignature = '';
 
 /** Registers every settings control change as a settings patch. */
 export function bindSettingsControls(controls: SettingsControls, change: (patch: Partial<StudySettings>) => void): void {

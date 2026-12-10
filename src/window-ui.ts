@@ -4,6 +4,31 @@ import {
   SlidersHorizontal, Square, Star, X,
 } from 'lucide';
 
+const closingDialogs = new WeakMap<HTMLDialogElement, ReturnType<typeof setTimeout>>();
+const instantDialogIds = new Set(['command-palette']);
+
+/**
+ * Closes a dialog after its exit animation. The palette stays instant:
+ * it opens and closes hundreds of times a day by keyboard.
+ */
+export function closeDialogAnimated(dialog: HTMLDialogElement): void {
+  if (!dialog.open) return;
+  const reduced = document.documentElement.dataset.motion === 'reduced'
+    || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || instantDialogIds.has(dialog.id)) {
+    dialog.close();
+    return;
+  }
+  if (closingDialogs.has(dialog)) return;
+  dialog.toggleAttribute('data-closing', true);
+  const timer = setTimeout(() => {
+    closingDialogs.delete(dialog);
+    dialog.toggleAttribute('data-closing', false);
+    if (dialog.open) dialog.close();
+  }, 170);
+  closingDialogs.set(dialog, timer);
+}
+
 export function drawIcons(): void {
   createIcons({
     icons: {

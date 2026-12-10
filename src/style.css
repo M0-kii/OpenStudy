@@ -812,6 +812,12 @@ dialog.command-palette { top: 12vh; bottom: auto; width: min(520px, calc(100% - 
   }
   dialog[open] { animation: dialog-in var(--duration-normal) var(--ease-out) both; }
   dialog[open]::backdrop { animation: backdrop-in var(--duration-normal) var(--ease-out) both; }
+  dialog[data-closing] { animation: dialog-out 160ms var(--ease-out) both; pointer-events: none; }
+  dialog[data-closing]::backdrop { animation: backdrop-out 160ms var(--ease-out) both; }
+  ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: 180ms;
+    animation-timing-function: var(--ease-out);
+  }
   /* The palette opens hundreds of times a day via Ctrl+K — it appears instantly. */
   #command-palette, #command-palette::backdrop { animation: none; }
   .reader-panel:not([hidden]) { animation: panel-in var(--duration-normal) var(--ease-out) both; }
@@ -836,6 +842,11 @@ dialog.command-palette { top: 12vh; bottom: auto; width: min(520px, calc(100% - 
   to { opacity: 1; transform: none; }
 }
 @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dialog-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px) scale(.98); }
+}
+@keyframes backdrop-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes panel-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }

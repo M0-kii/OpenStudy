@@ -58,20 +58,54 @@ export interface ReaderContentsEntry {
   goTo(): Promise<void>;
 }
 
+/** Common verbs every reader adapter implements. */
 export interface Reader {
   previous(): Promise<void>;
   next(): Promise<void>;
   goTo(position: ReadingPosition): Promise<void>;
   zoom(delta: number): Promise<void>;
-  fit(): Promise<void>;
-  setEpubLayout(layout: Partial<EpubLayout>): Promise<void>;
-  setPdfContinuous(enabled: boolean): Promise<void>;
-  setPdfFit(fit: 'page' | 'width'): Promise<void>;
   contents(): Promise<readonly ReaderContentsEntry[]>;
   find(query: string, direction?: FindDirection, onProgress?: (result: FindResult) => void): Promise<FindResult>;
   clearFind(): void;
   highlight(color: HighlightColor): Promise<void>;
   destroy(): void;
+}
+
+export interface PdfReader extends Reader {
+  kind: 'pdf';
+  setPdfContinuous(enabled: boolean): Promise<void>;
+  setPdfFit(fit: 'page' | 'width'): Promise<void>;
+}
+
+export interface EpubReader extends Reader {
+  kind: 'epub';
+  setEpubLayout(layout: Partial<EpubLayout>): Promise<void>;
+}
+
+export interface MarkdownReader extends Reader {
+  kind: 'markdown';
+}
+
+export type AnyReader = PdfReader | EpubReader | MarkdownReader;
+
+export interface PaperTheme {
+  background: string;
+  color: string;
+  link: string;
+}
+
+export interface PaperPort {
+  theme(): PaperTheme;
+  onChange(listener: () => void): () => void;
+}
+
+/** Everything a reader needs from the app, supplied as ports instead of imported singletons. */
+export interface ReaderPorts {
+  signal?: AbortSignal;
+  pdfContinuous?: boolean;
+  getHighlights?: () => readonly SavedHighlight[];
+  onHighlight?: (highlight: SavedHighlight) => void;
+  paper?: PaperPort;
 }
 
 export interface DocumentPreview {
@@ -92,21 +126,19 @@ export async function openReader(
   bytes: ArrayBuffer,
   initial: ReadingPosition | undefined,
   onChange: (state: ReaderState) => void,
-  signal?: AbortSignal,
-  pdfContinuous = false,
-  onHighlight?: (highlight: SavedHighlight) => void,
-): Promise<Reader> {
+  ports: ReaderPorts = {},
+): Promise<AnyReader> {
   if (kind === 'pdf') {
     const { openPdf } = await import('./pdf');
-    return openPdf(host, bytes, readPosition(initial, 'pdf'), onChange, signal, pdfContinuous, onHighlight);
+    return openPdf(host, bytes, readPosition(initial, 'pdf'), onChange, ports);
   }
   if (kind === 'markdown') {
     const { openMarkdown } = await import('./markdown');
-    return openMarkdown(host, bytes, readPosition(initial, 'markdown'), onChange, signal, onHighlight);
+    return openMarkdown(host, bytes, readPosition(initial, 'markdown'), onChange, ports);
   }
 
   const { openEpub } = await import('./epub');
-  return openEpub(host, bytes, readPosition(initial, 'epub'), onChange, signal, onHighlight);
+  return openEpub(host, bytes, readPosition(initial, 'epub'), onChange, ports);
 }
 
 export async function previewDocument(kind: DocumentKind, bytes: ArrayBuffer, signal?: AbortSignal): Promise<DocumentPreview> {

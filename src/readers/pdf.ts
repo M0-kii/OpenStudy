@@ -3,10 +3,10 @@ import type { PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import './readers.css';
-import { applyHighlights, highlightFromSelection, type HighlightColor, type SavedHighlight } from '../highlights.ts';
+import { applyHighlights, highlightFromSelection, type HighlightColor } from '../highlights.ts';
 import { flattenContents } from './contents';
 import { emptyFindResult, findGroups, findPattern, groupedMatches, highlightMatch, indexText, matchRange, selectMatch, type GroupMatch } from './find';
-import { bounded, type DocumentPreview, type FindDirection, type FindResult, type PdfFit, type PdfPosition, type Reader, type ReaderContentsEntry, type ReaderState } from './index';
+import { bounded, type DocumentPreview, type FindDirection, type FindResult, type PdfFit, type PdfPosition, type PdfReader, type ReaderContentsEntry, type ReaderPorts, type ReaderState } from './index';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -66,10 +66,11 @@ export async function openPdf(
   bytes: ArrayBuffer,
   initial: PdfPosition | undefined,
   onChange: (state: ReaderState) => void,
-  signal?: AbortSignal,
-  continuous = false,
-  onHighlight?: (highlight: SavedHighlight) => void,
-): Promise<Reader> {
+  ports: ReaderPorts = {},
+): Promise<PdfReader> {
+  const { signal, onHighlight } = ports;
+  let continuous = ports.pdfContinuous ?? false;
+  const highlights = () => ports.getHighlights?.() ?? [];
   signal?.throwIfAborted();
   const loading = loadPdf(bytes);
   const pdf = await load();
@@ -150,7 +151,7 @@ export async function openPdf(
       canPrevious: current.page > 1,
       canNext: current.page < pdf.numPages,
     });
-    applyHighlights(stack, window);
+    applyHighlights(stack, window, highlights());
   }
 
   function makeSlot(page: number): PageSlot {
@@ -322,7 +323,7 @@ export async function openPdf(
       for (const slot of resident) if (slot.page - 1 < first || slot.page - 1 > last) release(slot);
       const drawn: Promise<void>[] = [];
       for (let index = first; index <= last; index++) drawn.push(draw(slots[index]).catch(() => {}));
-      void Promise.all(drawn).then(() => { if (!closed) applyHighlights(stack, window); });
+      void Promise.all(drawn).then(() => { if (!closed) applyHighlights(stack, window, highlights()); });
     });
   }
 
@@ -360,7 +361,7 @@ export async function openPdf(
     pin(next);
     scheduleVisible();
     await draw(slots[continuous ? next.page - 1 : 0]);
-    applyHighlights(stack, window);
+    applyHighlights(stack, window, highlights());
   }
 
   function destroy() {
@@ -520,6 +521,7 @@ export async function openPdf(
     host.addEventListener('scroll', scrolled, { passive: true });
     resize.observe(host);
     return {
+      kind: 'pdf',
       previous: () => step(-1),
       next: () => step(1),
       goTo: async (target) => { if (target.kind === 'pdf') await display(normalize(target.page, target.zoom, target.scroll, target.fit ?? position.fit)); },
@@ -527,7 +529,6 @@ export async function openPdf(
         const current = currentPosition();
         return display(normalize(current.page, current.zoom * 1.18 ** delta, current.scroll, 'custom'));
       },
-      fit: () => setFit('width'),
       setPdfFit: setFit,
       setPdfContinuous: async (enabled) => {
         if (continuous === enabled || closed) return;
@@ -535,7 +536,6 @@ export async function openPdf(
         continuous = enabled;
         await display(anchor);
       },
-      setEpubLayout: async () => {},
       contents,
       find,
       clearFind,
@@ -543,7 +543,7 @@ export async function openPdf(
         const record = highlightFromSelection(color, currentPosition());
         if (!record) return;
         onHighlight?.(record);
-        applyHighlights(stack, window);
+        applyHighlights(stack, window, highlights());
       },
       destroy,
     };

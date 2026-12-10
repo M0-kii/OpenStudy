@@ -1,9 +1,9 @@
 import MarkdownIt from 'markdown-it';
-import { applyHighlights, highlightFromSelection, type HighlightColor, type SavedHighlight } from '../highlights.ts';
+import { applyHighlights, highlightFromSelection, type HighlightColor } from '../highlights.ts';
 import './markdown.css';
 import './readers.css';
 import { emptyFindResult, findPattern, highlightMatch, indexText, matchRange, selectMatch, textMatches, type TextMatch } from './find';
-import { bounded, type DocumentPreview, type FindDirection, type FindResult, type MarkdownPosition, type Reader, type ReaderState, type ReadingPosition } from './index';
+import { bounded, type DocumentPreview, type FindDirection, type FindResult, type MarkdownPosition, type MarkdownReader, type ReaderPorts, type ReaderState, type ReadingPosition } from './index';
 
 const markdown = new MarkdownIt({ html: false, linkify: false });
 type Token = ReturnType<typeof markdown.parse>[number];
@@ -85,9 +85,10 @@ export function openMarkdown(
   bytes: ArrayBuffer,
   initial: MarkdownPosition | undefined,
   onChange: (state: ReaderState) => void,
-  signal?: AbortSignal,
-  onHighlight?: (highlight: SavedHighlight) => void,
-): Reader {
+  ports: ReaderPorts = {},
+): MarkdownReader {
+  const { signal, onHighlight } = ports;
+  const highlights = () => ports.getHighlights?.() ?? [];
   signal?.throwIfAborted();
   const { tokens, title } = parseDocument(bytes);
   const article = document.createElement('article');
@@ -140,7 +141,7 @@ export function openMarkdown(
       canNext: host.scrollTop < range - 1,
     });
     const view = article.ownerDocument.defaultView;
-    if (view) applyHighlights(article, view);
+    if (view) applyHighlights(article, view, highlights());
   }
 
   function place(scroll: number | undefined, scale: number | undefined) {
@@ -216,16 +217,13 @@ export function openMarkdown(
   place(initial?.scroll, initial?.zoom);
 
   return {
+    kind: 'markdown',
     previous: async () => turn(-1),
     next: async () => turn(1),
     goTo: async (position) => {
       if (position.kind === 'markdown') place(position.scroll, position.zoom);
     },
     zoom: async (delta) => place(scrollFraction(), Math.round((zoom + delta * 0.1) * 100) / 100),
-    fit: async () => place(scrollFraction(), 1),
-    setEpubLayout: async () => {},
-    setPdfContinuous: async () => {},
-    setPdfFit: async () => {},
     contents: async () => closed ? [] : headings.flatMap((heading) => {
       const label = heading.textContent?.trim();
       return label ? [{
@@ -241,7 +239,7 @@ export function openMarkdown(
       if (!record) return;
       onHighlight?.(record);
       const view = article.ownerDocument.defaultView;
-      if (view) applyHighlights(article, view);
+      if (view) applyHighlights(article, view, highlights());
     },
     destroy,
   };

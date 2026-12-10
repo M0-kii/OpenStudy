@@ -16,12 +16,6 @@ export interface SavedHighlight {
   position: ReadingPosition;
 }
 
-let stored: SavedHighlight[] = [];
-
-export function setHighlights(items: SavedHighlight[]): void {
-  stored = items;
-}
-
 export function highlightFromSelection(color: HighlightColor, position: ReadingPosition | undefined, view: Window = window): SavedHighlight | undefined {
   if (!position) return undefined;
   const text = view.getSelection()?.toString().replace(/\s+/gu, ' ').trim();
@@ -35,13 +29,13 @@ interface HighlightView extends Window {
   CSS?: { highlights?: { set(name: string, value: HighlightSet): void } };
 }
 
-export function applyHighlights(root: Element, view: Window): void {
+export function applyHighlights(root: Element, view: Window, items: readonly SavedHighlight[]): void {
   const target = view as HighlightView;
   if (!target.CSS?.highlights || !target.Highlight) return;
   const index = indexText(root);
   for (const color of highlightColors) {
     const marks = new target.Highlight();
-    for (const item of stored) {
+    for (const item of items) {
       if (item.color !== color) continue;
       const pattern = findPattern(item.text);
       if (!pattern) continue;

@@ -4,15 +4,23 @@ import './bars.css';
 import { playChime, primeAlarm } from './alarm';
 import { batteryAlertLevel } from './battery';
 import { desktop, platform, type DocumentSelection, type MediaAction, type UpdateInfo } from './desktop';
-import { setHighlights, highlightColors, type SavedHighlight } from './highlights.ts';
-import { addReading, lastDays, loadHistory, normalizeHistory, readingStreak, saveHistory } from './history.ts';
-import { loadLibrary, normalizeLibrary, recoverLibrary, reconnectDocument, saveLibrary, takeLibraryWarning, type SavedDocument } from './library';
-import { openReader, previewDocument, type DocumentKind, type FindDirection, type FindResult, type PdfFit, type Reader, type ReaderContentsEntry, type ReaderState, type ReadingPosition } from './readers';
+import { highlightColors } from './highlights.ts';
+import { addReading, lastDays, loadHistory, readingStreak, saveHistory } from './history.ts';
+import { loadLibrary, reconnectDocument, recoverLibrary, saveLibrary, takeLibraryWarning, type SavedDocument } from './library';
+import { LibraryStore } from './library-store.ts';
+import { backupPayload, mergeBackup, parseBackup, parseBackupText } from './backup.ts';
+import { availableCommands, commandById, runCommand, type AppCommand } from './command-registry.ts';
+import {
+  accrueSeconds, canBegin, canEnd, canGoLibrary, canOpenProgress, canOpenSettings, canResume, canTakeBreak,
+  isActiveSession, libraryTarget, progressReturnFor, settingsReturnFor, StudyClock,
+  type Screen, type SessionFlags,
+} from './study-session.ts';
+import { openReader, previewDocument, type AnyReader, type DocumentKind, type FindDirection, type FindResult, type PdfFit, type ReaderContentsEntry, type ReaderState, type ReadingPosition } from './readers';
 import { FindLifecycle } from './readers/find-lifecycle.ts';
-import { setPaper } from './paper.ts';
-import { effectiveAccent, loadSettings, normalizeSettings, paletteBase, saveSettings, type StudySettings } from './settings';
+import { onPaperChange, paperTheme, setPaper } from './paper.ts';
+import { loadSettings, presentationFor, saveSettings, type StudySettings } from './settings';
 import { pdfFitMode, readingView } from './session.ts';
-import { applySettings, type SettingsControls } from './settings-view.ts';
+import { applySettings, bindSettingsControls, type SettingsControls } from './settings-view.ts';
 import { clockLabel, StudyTimer } from './timer';
 import { bindContextMenu, copyText, disclosure, drawIcons, setPlayIcon, type ContextCommand, type ContextTarget } from './window-ui';
 
@@ -26,7 +34,6 @@ function button(id: string): HTMLButtonElement {
   return element<HTMLButtonElement>(id);
 }
 
-type Screen = 'launcher' | 'reader' | 'break' | 'settings' | 'progress';
 const screens: Record<Screen, HTMLElement> = {
   launcher: element('launcher-screen'),
   reader: element('reader-screen'),
@@ -128,9 +135,9 @@ const controls: SettingsControls = {
   sidebarExpandIcon: element('sidebar-expand-icon'),
   setTheme: () => applyAppearance(),
   setPreferences: (next) => {
-    const accent = effectiveAccent(next, systemDark());
-    document.documentElement.dataset.accent = accent;
-    if (paletteBase(accent)) document.documentElement.dataset.palette = accent;
+    const presentation = presentationFor(next, systemDark());
+    document.documentElement.dataset.accent = presentation.accent;
+    if (presentation.palette) document.documentElement.dataset.palette = presentation.accent;
     else delete document.documentElement.dataset.palette;
     document.documentElement.dataset.paper = next.paper;
     document.documentElement.dataset.motion = next.motion;
@@ -140,9 +147,11 @@ const controls: SettingsControls = {
 };
 
 let library: SavedDocument[] = [];
+const libraryStore = new LibraryStore(library, saveLibrary);
+const clock = new StudyClock();
 let selection: { document: SavedDocument; bytes?: ArrayBuffer } | undefined;
 let imageUrl: string | undefined;
-let reader: Reader | undefined;
+let reader: AnyReader | undefined;
 let reading: ReaderState | undefined;
 let timer: StudyTimer | undefined;
 let screen: Screen = 'launcher';
@@ -152,10 +161,6 @@ let settings = loadSettings();
 let busy = false;
 let readerBusy = false;
 let queuedPdfPage: number | undefined;
-let saveDelay: ReturnType<typeof setTimeout> | undefined;
-let announced = false;
-let completedBreaks = 0;
-let breakDeadline: number | null = null;
 let canSave = true;
 let lastDocument: SavedDocument | undefined;
 let missingDocument: SavedDocument | undefined;
@@ -171,7 +176,6 @@ let dismissedBatteryLevel = 0;
 let alarmedBatteryLevel = 0;
 let readerEntryHintShown = false;
 let readerEntryHintTimer: ReturnType<typeof setTimeout> | undefined;
-let sessionSeconds = 0;
 let musicPlaying = false;
 let musicStatusTimer: ReturnType<typeof setTimeout> | undefined;
 let contentsLinks: { entry: ReaderContentsEntry; button: HTMLButtonElement }[] = [];
@@ -185,13 +189,11 @@ function showError(node: HTMLElement, message = ''): void {
 
 function accrueReading(now = performance.now()): void {
   if (readingMark === undefined) return;
-  const elapsed = Math.min(60_000, Math.max(0, now - readingMark));
+  const { seconds, remainder } = accrueSeconds(now - readingMark, readingRemainder);
   readingMark = now;
-  readingRemainder += elapsed / 1000;
-  const seconds = Math.floor(readingRemainder);
+  readingRemainder = remainder;
   if (!seconds) return;
-  readingRemainder -= seconds;
-  sessionSeconds += seconds;
+  clock.sessionSeconds += seconds;
   history = addReading(history, seconds, selection?.document.path ?? 'Unknown');
   try {
     saveHistory(history);
@@ -248,7 +250,16 @@ function setScreen(next: Screen): void {
 }
 
 function activeSession(): boolean {
-  return screen === 'reader' || screen === 'break' || (screen === 'settings' && settingsReturn === 'break');
+  return isActiveSession(screen, settingsReturn);
+}
+
+function sessionFlags(): SessionFlags {
+  return {
+    screen, busy, readerBusy,
+    hasSelection: Boolean(selection),
+    hasReader: Boolean(reader),
+    settingsReturn, progressReturn,
+  };
 }
 
 function syncControls(): void {
@@ -454,7 +465,7 @@ async function selectDocument(
         if (cover.image) URL.revokeObjectURL(cover.image);
         throw new Error('OpenStudy could not save the new location. Try again.');
       }
-      library = repaired.library;
+      libraryStore.setAll(repaired.library);
     }
     missingDocument = undefined;
     reconnectButton.hidden = true;
@@ -490,7 +501,7 @@ async function forgetDocument(entry: SavedDocument): Promise<void> {
   showError(launcherError);
   try {
     await desktop.forgetDocument(entry.path);
-    library = library.filter((other) => other !== entry);
+    libraryStore.setAll(library.filter((other) => other !== entry));
     saveLibrary(library);
     if (selection?.document === entry) {
       selection = undefined;
@@ -511,24 +522,30 @@ async function forgetDocument(entry: SavedDocument): Promise<void> {
   }
 }
 
-function persist(): boolean {
-  clearTimeout(saveDelay);
+function syncReadingPosition(): boolean {
   if (!selection || !activeSession() || !reading) return false;
   const entry = selection.document;
   entry.position = { ...reading.position };
   entry.label = reading.label;
   entry.updatedAt = Date.now();
-  if (!library.includes(entry)) library.push(entry);
+  return true;
+}
 
-  try {
-    if (!canSave) throw new Error('Saved library could not be loaded');
-    saveLibrary(library);
-    return true;
-  } catch (error) {
-    console.error(error);
-    showError(screen === 'reader' ? readerError : screen === 'settings' ? settingsError : breakError, 'OpenStudy could not save your reading progress.');
+function persist(): boolean {
+  libraryStore.cancelScheduled();
+  if (!syncReadingPosition()) return false;
+  const entry = selection!.document;
+  const added = libraryStore.add(entry);
+  const showFailure = () => showError(screen === 'reader' ? readerError : screen === 'settings' ? settingsError : breakError, 'OpenStudy could not save your reading progress.');
+  if (!canSave) {
+    if (added) libraryStore.remove(entry);
+    showFailure();
     return false;
   }
+  if (libraryStore.flush()) return true;
+  if (added) libraryStore.remove(entry);
+  showFailure();
+  return false;
 }
 
 function updateReading(state: ReaderState): void {
@@ -567,25 +584,22 @@ function updateReading(state: ReaderState): void {
     element<HTMLSelectElement>('line-height').value = String(view.epubLayout.lineHeight);
     element<HTMLSelectElement>('reading-width').value = String(view.epubLayout.width);
   }
-  clearTimeout(saveDelay);
-  if (reader) saveDelay = setTimeout(persist, 250);
+  if (reader) libraryStore.schedule(250, () => { persist(); });
 }
 
 function updateClock(): void {
   const remaining = timer?.milliseconds(performance.now());
   for (const id of ['session-clock', 'break-clock']) {
-    const clock = document.getElementById(id);
-    if (!clock) continue;
-    clock.hidden = remaining === undefined || (id === 'session-clock' && remaining > 0 && !settings.showCountdown);
+    const node = document.getElementById(id);
+    if (!node) continue;
+    node.hidden = remaining === undefined || (id === 'session-clock' && remaining > 0 && !settings.showCountdown);
     if (remaining !== undefined) {
       const label = remaining ? clockLabel(remaining) : 'Time’s up';
-      if (clock.textContent !== label) clock.textContent = label;
+      if (node.textContent !== label) node.textContent = label;
     }
   }
   const announcement = document.getElementById('timer-announcement');
-  if (remaining === 0 && !announced) {
-    announced = true;
-    completedBreaks++;
+  if (remaining === 0 && clock.finishFocus()) {
     playChime();
     if (announcement) announcement.textContent = 'Study time is up.';
   } else if (announcement && (remaining === undefined || (remaining > 0 && announcement.textContent))) {
@@ -640,8 +654,8 @@ function showReaderEntryHint(): void {
 }
 
 async function startSession(entry = selection?.document, position = entry?.position, minutes = Number(timerSelect.value)): Promise<void> {
-  if (screen !== 'launcher' || busy || !entry) return;
-  sessionSeconds = 0;
+  if (!canBegin({ ...sessionFlags(), hasSelection: Boolean(entry) }) || !entry) return;
+  clock.sessionSeconds = 0;
   element('session-summary').hidden = true;
   primeAlarm();
   setBusy(true);
@@ -693,21 +707,25 @@ async function startSession(entry = selection?.document, position = entry?.posit
     await desktop.setFullscreen(true, os === 'windows' && settings.blockAppSwitching);
     openingDocument = true;
     bytes ??= await readSavedDocument(entry);
-    setHighlights(entry.highlights ?? []);
-    reader = await openReader(viewport, entry.kind, bytes, position, updateReading, undefined, settings.pdfContinuous, (highlight) => {
-      const list = entry.highlights ??= [];
-      list.push(highlight);
-      if (!persist()) {
-        list.pop();
-        bookmarkFeedback('Could not save the highlight.');
-        return;
-      }
-      setHighlights(list);
+    reader = await openReader(viewport, entry.kind, bytes, position, updateReading, {
+      pdfContinuous: settings.pdfContinuous,
+      getHighlights: () => entry.highlights ?? [],
+      onHighlight: (highlight) => {
+        const list = entry.highlights ??= [];
+        const saved = libraryStore.update(
+          () => { list.push(highlight); syncReadingPosition(); },
+          () => { list.pop(); },
+        );
+        if (!saved) bookmarkFeedback('Could not save the highlight.');
+      },
+      paper: entry.kind === 'epub'
+        ? { theme: paperTheme, onChange: (listener) => onPaperChange(() => listener()) }
+        : undefined,
     });
     if (selection?.document === entry) selection.bytes = undefined;
     else showSelection(entry);
     timer = minutes > 0 ? new StudyTimer(minutes) : undefined;
-    announced = false;
+    clock.announced = false;
     timer?.resume(performance.now());
     startReadingClock();
     updateClock();
@@ -737,23 +755,23 @@ async function startSession(entry = selection?.document, position = entry?.posit
 }
 
 function updateBreakClock(): void {
-  const clock = element('break-clock');
-  if (breakDeadline === null) {
-    clock.hidden = true;
+  const node = element('break-clock');
+  const left = clock.breakRemaining();
+  if (left === null) {
+    node.hidden = true;
     return;
   }
-  const left = Math.max(0, breakDeadline - Date.now());
   if (!left) {
-    breakDeadline = null;
-    clock.textContent = 'Break over';
+    clock.finishBreak();
+    node.textContent = 'Break over';
     element('timer-announcement').textContent = 'Break over.';
     return;
   }
-  clock.textContent = `Break ${clockLabel(left)} remaining`;
+  node.textContent = `Break ${clockLabel(left)} remaining`;
 }
 
 async function takeBreak(): Promise<void> {
-  if (screen !== 'reader' || busy || readerBusy) return;
+  if (!canTakeBreak(sessionFlags())) return;
   setBusy(true);
   showError(breakError);
   timer?.pause(performance.now());
@@ -765,9 +783,7 @@ async function takeBreak(): Promise<void> {
     setScreen('break');
     if (!saved) showError(breakError, 'OpenStudy could not save your reading progress.');
     updateClock();
-    const long = settings.longBreakEvery > 0 && completedBreaks > 0 && completedBreaks % settings.longBreakEvery === 0;
-    const minutes = settings.breakMinutes * (long ? 3 : 1);
-    breakDeadline = minutes > 0 ? Date.now() + minutes * 60_000 : null;
+    clock.startBreak(settings);
     updateBreakClock();
     void checkBattery();
   } catch (error) {
@@ -781,15 +797,15 @@ async function takeBreak(): Promise<void> {
 }
 
 async function resumeSession(): Promise<boolean> {
-  if (screen !== 'break' || busy) return false;
-  breakDeadline = null;
+  if (!canResume(sessionFlags())) return false;
+  clock.finishBreak();
   primeAlarm();
   setBusy(true);
   showError(breakError);
   try {
     await desktop.setFullscreen(true, os === 'windows' && settings.blockAppSwitching);
     setScreen('reader');
-    await reader?.setPdfContinuous(settings.pdfContinuous);
+    if (reader?.kind === 'pdf') await reader.setPdfContinuous(settings.pdfContinuous);
     readingMark = performance.now();
     timer?.resume(performance.now());
     updateClock();
@@ -821,9 +837,9 @@ function showSessionSummary(seconds: number): void {
 }
 
 async function endSession(): Promise<void> {
-  if ((screen !== 'reader' && screen !== 'break') || busy || readerBusy) return;
+  if (!canEnd(sessionFlags())) return;
   setBusy(true);
-  const summarySeconds = sessionSeconds;
+  const summarySeconds = clock.sessionSeconds;
   try {
     stopReadingClock();
     if (screen === 'reader') await desktop.setFullscreen(false);
@@ -845,7 +861,7 @@ async function endSession(): Promise<void> {
     renderLibrary();
     setScreen('launcher');
     showSessionSummary(summarySeconds);
-    sessionSeconds = 0;
+    clock.sessionSeconds = 0;
     updateClock();
     showError(launcherError);
   } catch (error) {
@@ -857,7 +873,7 @@ async function endSession(): Promise<void> {
   }
 }
 
-async function readerAction(action: (active: Reader) => Promise<unknown>): Promise<void> {
+async function readerAction(action: (active: AnyReader) => Promise<unknown>): Promise<void> {
   if (!reader || readerBusy || busy || screen !== 'reader') return;
   readerBusy = true;
   viewport.setAttribute('aria-busy', 'true');
@@ -1080,10 +1096,7 @@ function systemDark(): boolean {
 }
 
 function resolvedTheme(): 'dark' | 'light' {
-  const palette = paletteBase(effectiveAccent(settings, systemDark()));
-  if (palette) return palette;
-  if (settings.autoTheme || settings.theme === 'system') return systemDark() ? 'dark' : 'light';
-  return settings.theme;
+  return presentationFor(settings, systemDark()).resolvedTheme;
 }
 
 function applyAppearance(): void {
@@ -1241,7 +1254,7 @@ button('zoom-out').addEventListener('click', () => void readerAction((active) =>
 for (const fit of ['page', 'width'] as const) {
   button(`fit-${fit}`).addEventListener('click', () => {
     void readerAction(async (active) => {
-      await active.setPdfFit(fit);
+      if (active.kind === 'pdf') await active.setPdfFit(fit);
       optionsDialog.close();
       viewport.focus();
     });
@@ -1263,8 +1276,6 @@ function showShortcuts(): void {
   button('close-shortcuts').focus();
 }
 button('close-shortcuts').addEventListener('click', () => shortcutsDialog.close());
-
-interface PaletteCommand { label: string; hint?: string; run(): void; }
 
 function musicFeedback(message: string): void {
   const node = screen === 'reader' ? element('music-status') : screen === 'break' ? element('break-music-status') : undefined;
@@ -1308,52 +1319,77 @@ function openSavedLocation(entry: SavedDocument, position: ReadingPosition): voi
   if (screen === 'launcher') void startSession(entry, position, settings.defaultMinutes);
 }
 
-function paletteCommands(): PaletteCommand[] {
+function buildCommands(): AppCommand[] {
   const mod = os === 'macos' ? '⌘' : 'Ctrl+';
-  const commands: PaletteCommand[] = [
-    { label: 'Open a file', hint: `${mod}O`, run: () => button('choose-file').click() },
-    { label: 'Open a PDF link', run: () => showLinkDialog() },
-    { label: 'Study space', run: () => setScreen('launcher') },
-    { label: 'Progress', run: () => setScreen('progress') },
-    { label: 'Settings', run: () => setScreen('settings') },
-    { label: 'Keyboard shortcuts', hint: '?', run: showShortcuts },
-    { label: 'Play or pause music', run: () => void runMusic('play_pause') },
-    { label: 'Next track', run: () => void runMusic('next') },
-    { label: 'Previous track', run: () => void runMusic('previous') },
+  const notBusy = (flags: SessionFlags) => !flags.busy;
+  const inReader = (flags: SessionFlags) => flags.screen === 'reader' && !flags.busy && !flags.readerBusy;
+  const click = (id: string) => () => button(id).click();
+  const commands: AppCommand[] = [
+    { id: 'choose-file', label: 'Open a file', hint: `${mod}O`, available: (f) => f.screen === 'launcher' && !f.busy, run: click('choose-file') },
+    { id: 'open-link', label: 'Open a PDF link', available: (f) => f.screen === 'launcher' && !f.busy, run: () => showLinkDialog() },
+    { id: 'nav-library', label: 'Study space', available: canGoLibrary, run: () => setScreen(libraryTarget(sessionFlags())) },
+    { id: 'nav-progress', label: 'Progress', available: canOpenProgress, run: () => { progressReturn = progressReturnFor(sessionFlags()); setScreen('progress'); } },
+    { id: 'open-settings', label: 'Settings', available: canOpenSettings, run: () => { settingsReturn = settingsReturnFor(screen); setScreen('settings'); } },
+    { id: 'shortcuts', label: 'Keyboard shortcuts', hint: '?', available: notBusy, run: showShortcuts },
+    { id: 'music-play_pause', label: 'Play or pause music', available: notBusy, run: () => void runMusic('play_pause') },
+    { id: 'music-next', label: 'Next track', available: notBusy, run: () => void runMusic('next') },
+    { id: 'music-previous', label: 'Previous track', available: notBusy, run: () => void runMusic('previous') },
+    { id: 'find-document', label: 'Find in document', hint: `${mod}F`, available: inReader, run: () => openFind() },
+    { id: 'add-bookmark', label: 'Bookmark this spot', available: inReader, run: click('add-bookmark') },
+    { id: 'review-notes', label: 'Look up later', available: inReader, run: click('review-notes') },
+    { id: 'take-break', label: 'Take a break', hint: 'Esc', available: canTakeBreak, run: () => void takeBreak() },
+    { id: 'resume-session', label: 'Resume studying', available: canResume, run: () => void resumeSession() },
+    { id: 'end-session', label: 'End session', available: canEnd, run: () => void endSession() },
+    { id: 'previous-page', label: 'Previous page', available: inReader, run: click('previous-page') },
+    { id: 'next-page', label: 'Next page', available: inReader, run: click('next-page') },
+    { id: 'toggle-contents', label: 'Contents', available: inReader, run: click('toggle-contents') },
+    { id: 'toggle-find', label: 'Find', available: inReader, run: click('toggle-find') },
+    { id: 'reader-options', label: 'Reading options', available: inReader, run: click('reader-options') },
+    { id: 'add-note', label: 'Add note', available: inReader, run: click('add-note') },
+    { id: 'end-from-break', label: 'End session', available: canEnd, run: click('end-from-break') },
+    { id: 'break-review-notes', label: 'Look up later', available: (f) => f.screen === 'break' && !f.busy, run: click('break-review-notes') },
   ];
-  if (screen === 'reader') {
-    commands.push(
-      { label: 'Find in document', hint: `${mod}F`, run: () => openFind() },
-      { label: 'Bookmark this spot', run: () => button('add-bookmark').click() },
-      { label: 'Look up later', run: () => button('review-notes').click() },
-      { label: 'Take a break', hint: 'Esc', run: () => void takeBreak() },
-    );
-  }
-  if (screen === 'break') {
-    commands.push(
-      { label: 'Resume studying', run: () => void resumeSession() },
-      { label: 'End session', run: () => void endSession() },
-    );
-  }
   if (screen === 'launcher') {
     for (const entry of library.slice(0, 8)) {
-      commands.push({ label: entry.title, hint: `Recent · ${kindLabel(entry.kind)}`, run: () => void openRecent(entry) });
+      commands.push({
+        id: `recent:${entry.path}`, label: entry.title, hint: `Recent · ${kindLabel(entry.kind)}`,
+        available: (f) => f.screen === 'launcher' && !f.busy, run: () => void openRecent(entry),
+      });
     }
     const current = selection?.document;
-    if (current) commands.push({ label: `Forget ${current.title}`, hint: 'Remove from library', run: () => void forgetDocument(current) });
+    if (current) {
+      commands.push({
+        id: 'forget-current', label: `Forget ${current.title}`, hint: 'Remove from library',
+        available: (f) => f.screen === 'launcher' && !f.busy, run: () => void forgetDocument(current),
+      });
+    }
   }
   const searchable = screen === 'reader'
     ? selection ? [selection.document] : []
     : screen === 'launcher' ? library : [];
+  const atSavedPlace = (entry: SavedDocument) => (flags: SessionFlags) =>
+    (flags.screen === 'launcher' && !flags.busy)
+    || (flags.screen === 'reader' && selection?.document === entry);
+  let markIndex = 0;
   for (const entry of searchable) {
     for (const note of entry.notes) {
-      commands.push({ label: note.text, hint: `Note · ${entry.title}`, run: () => openSavedLocation(entry, note.position) });
+      commands.push({
+        id: `note:${markIndex++}`, label: note.text, hint: `Note · ${entry.title}`,
+        available: atSavedPlace(entry), run: () => openSavedLocation(entry, note.position),
+      });
     }
     for (const highlight of entry.highlights ?? []) {
-      commands.push({ label: highlight.text, hint: `Highlight · ${entry.title}`, run: () => openSavedLocation(entry, highlight.position) });
+      commands.push({
+        id: `highlight:${markIndex++}`, label: highlight.text, hint: `Highlight · ${entry.title}`,
+        available: atSavedPlace(entry), run: () => openSavedLocation(entry, highlight.position),
+      });
     }
   }
   return commands;
+}
+
+function paletteCommands(): AppCommand[] {
+  return availableCommands(buildCommands(), sessionFlags());
 }
 
 function renderPalette(): void {
@@ -1416,6 +1452,7 @@ readerContinuousPdf.addEventListener('change', async () => {
   readerContinuousPdf.disabled = true;
   try {
     await readerAction(async (active) => {
+      if (active.kind !== 'pdf') return;
       await active.setPdfContinuous(enabled);
       if (!changeSettings({ ...settings, pdfContinuous: enabled }, readerError)) {
         readerContinuousPdf.checked = previous;
@@ -1429,14 +1466,14 @@ readerContinuousPdf.addEventListener('change', async () => {
 });
 element<HTMLSelectElement>('line-height').addEventListener('change', (event) => {
   const lineHeight = Number((event.target as HTMLSelectElement).value);
-  void readerAction((active) => active.setEpubLayout({ lineHeight }));
+  void readerAction(async (active) => { if (active.kind === 'epub') await active.setEpubLayout({ lineHeight }); });
 });
 fontSizeSelect.addEventListener('change', () => {
-  void readerAction((active) => active.setEpubLayout({ fontSize: Number(fontSizeSelect.value) }));
+  void readerAction(async (active) => { if (active.kind === 'epub') await active.setEpubLayout({ fontSize: Number(fontSizeSelect.value) }); });
 });
 element<HTMLSelectElement>('reading-width').addEventListener('change', (event) => {
   const width = Number((event.target as HTMLSelectElement).value);
-  void readerAction((active) => active.setEpubLayout({ width }));
+  void readerAction(async (active) => { if (active.kind === 'epub') await active.setEpubLayout({ width }); });
 });
 function closeReaderPanel(panel: HTMLElement, focus = false): void {
   if (!panel.hidden && panel === findPanel) {
@@ -1593,9 +1630,11 @@ function bookmarkFeedback(message: string): void {
 button('add-bookmark').addEventListener('click', () => {
   if (!selection || !reading || !reader || busy || readerBusy) return;
   const bookmarks = selection.document.bookmarks ??= [];
-  bookmarks.push({ position: { ...reading.position }, label: reading.label, createdAt: Date.now() });
-  if (!persist()) {
-    bookmarks.pop();
+  const saved = libraryStore.update(
+    () => { bookmarks.push({ position: { ...reading!.position }, label: reading!.label, createdAt: Date.now() }); syncReadingPosition(); },
+    () => { bookmarks.pop(); },
+  );
+  if (!saved) {
     bookmarkFeedback('Could not save the bookmark.');
     return;
   }
@@ -1623,9 +1662,11 @@ element('note-form').addEventListener('submit', (event) => {
   const text = noteText.value.trim();
   if (!selection || !reading || !text) return;
   const notes = selection.document.notes;
-  notes.push({ text, position: { ...reading.position }, label: reading.label });
-  if (!persist()) {
-    notes.pop();
+  const saved = libraryStore.update(
+    () => { notes.push({ text, position: { ...reading!.position }, label: reading!.label }); syncReadingPosition(); },
+    () => { notes.pop(); },
+  );
+  if (!saved) {
     showError(element('note-save-error'), 'Could not save your note. Your draft is still here.');
     return;
   }
@@ -1657,29 +1698,10 @@ for (const select of [dayAccent, nightAccent]) {
   }
 }
 applySettings(settings, controls);
-defaultMinutes.addEventListener('change', () => changeSettings({ ...settings, defaultMinutes: Number(defaultMinutes.value) }));
-showCountdown.addEventListener('change', () => changeSettings({ ...settings, showCountdown: showCountdown.checked }));
-themeInputs.forEach((input) => input.addEventListener('change', () => {
-  if (input.checked) changeSettings({ ...settings, autoTheme: false, accent: input.value as StudySettings['accent'] });
-}));
-themeModeInputs.forEach((input) => input.addEventListener('change', () => {
-  if (input.checked) changeSettings({ ...settings, theme: input.value as StudySettings['theme'] });
-}));
-paperSelect.addEventListener('change', () => changeSettings({ ...settings, paper: paperSelect.value as StudySettings['paper'] }));
-motionSelect.addEventListener('change', () => changeSettings({ ...settings, motion: motionSelect.value as StudySettings['motion'] }));
-autoTheme.addEventListener('change', () => changeSettings({ ...settings, autoTheme: autoTheme.checked }));
-dayAccent.addEventListener('change', () => changeSettings({ ...settings, dayAccent: dayAccent.value as StudySettings['accent'] }));
-nightAccent.addEventListener('change', () => changeSettings({ ...settings, nightAccent: nightAccent.value as StudySettings['accent'] }));
+bindSettingsControls(controls, (patch) => changeSettings({ ...settings, ...patch }));
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   if (settings.autoTheme || settings.theme === 'system') applySettings(settings, controls);
 });
-continuousPdf.addEventListener('change', () => changeSettings({ ...settings, pdfContinuous: continuousPdf.checked }));
-pdfNight.addEventListener('change', () => changeSettings({ ...settings, pdfNight: pdfNight.checked }));
-breakMinutes.addEventListener('change', () => changeSettings({ ...settings, breakMinutes: Number(breakMinutes.value) }));
-longBreakEvery.addEventListener('change', () => changeSettings({ ...settings, longBreakEvery: Number(longBreakEvery.value) }));
-blockAppSwitching.addEventListener('change', () => changeSettings({ ...settings, blockAppSwitching: blockAppSwitching.checked }));
-batteryAlerts.addEventListener('change', () => changeSettings({ ...settings, batteryAlerts: batteryAlerts.checked }));
-batteryAlarm.addEventListener('change', () => changeSettings({ ...settings, batteryAlarm: batteryAlarm.checked }));
 
 function downloadJson(name: string, data: unknown): void {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
@@ -1691,45 +1713,25 @@ function downloadJson(name: string, data: unknown): void {
 }
 
 button('export-library').addEventListener('click', () => {
-  downloadJson('openstudy-library.json', { version: 1, library, settings, history });
+  downloadJson('openstudy-library.json', backupPayload(library, settings, history));
   element('library-backup-status').textContent = 'Export saved.';
 });
 
 function applyBackup(parsed: unknown, verb = 'Imported'): string {
-  if (!parsed || typeof parsed !== 'object' || (parsed as Record<string, unknown>).version !== 1) throw new Error('Unsupported export version');
-  const payload = parsed as Record<string, unknown>;
-  const incoming = normalizeLibrary(payload.library);
-  const libraryWarning = takeLibraryWarning();
-  const known = new Set(library.map((entry) => entry.path));
-  const added: SavedDocument[] = [];
-  for (const entry of incoming) {
-    if (known.has(entry.path)) continue;
-    known.add(entry.path);
-    added.push(entry);
-  }
-  library = [...library, ...added];
-  saveLibrary(library);
-
-  const byDate = new Map(history.map((day) => [day.date, day]));
-  for (const day of normalizeHistory(payload.history)) {
-    const existing = byDate.get(day.date);
-    if (existing) {
-      const documents = { ...existing.documents };
-      for (const [name, seconds] of Object.entries(day.documents)) documents[name] = (documents[name] ?? 0) + seconds;
-      byDate.set(day.date, { date: day.date, seconds: existing.seconds + day.seconds, documents });
-    } else byDate.set(day.date, day);
-  }
-  history = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-365);
+  const report = mergeBackup({ library, history }, parseBackup(parsed));
+  libraryStore.setAll(report.library);
+  if (!libraryStore.flush()) throw new Error('Could not save the imported library.');
+  history = report.history;
   saveHistory(history);
 
-  if (payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
-    settings = normalizeSettings(payload.settings);
+  if (report.settings) {
+    settings = report.settings;
     try { saveSettings(settings); } catch (error) { console.error(error); }
     applySettings(settings, controls);
   }
 
   renderLibrary();
-  return `${verb} ${added.length} document${added.length === 1 ? '' : 's'}.${libraryWarning ? ` ${libraryWarning}` : ''}`;
+  return `${verb} ${report.added} document${report.added === 1 ? '' : 's'}.${report.warning ? ` ${report.warning}` : ''}`;
 }
 
 const importFile = element<HTMLInputElement>('import-library-file');
@@ -1739,7 +1741,7 @@ importFile.addEventListener('change', async () => {
   if (!file) return;
   const status = element('library-backup-status');
   try {
-    status.textContent = applyBackup(JSON.parse(await file.text()));
+    status.textContent = applyBackup(parseBackupText(await file.text()));
   } catch {
     status.textContent = 'That file could not be read as a library export.';
   }
@@ -1754,7 +1756,7 @@ button('restore-backup').addEventListener('click', async () => {
       status.textContent = 'No automatic backup yet.';
       return;
     }
-    status.textContent = applyBackup(JSON.parse(json), 'Restored');
+    status.textContent = applyBackup(parseBackupText(json), 'Restored');
     void writeBackupNow();
   } catch {
     status.textContent = 'That backup could not be restored.';
@@ -1801,7 +1803,7 @@ async function writeBackupNow(): Promise<void> {
   if (os === 'browser' || !canSave) return;
   const status = element('auto-backup-status');
   try {
-    await desktop.writeBackup(JSON.stringify({ version: 1, library, settings, history }));
+    await desktop.writeBackup(JSON.stringify(backupPayload(library, settings, history)));
     status.textContent = `Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`;
   } catch (error) {
     console.error(error);
@@ -1813,15 +1815,15 @@ sidebarToggle.addEventListener('click', () => {
   changeSettings({ ...settings, sidebarCollapsed: !settings.sidebarCollapsed }, errorNode);
 });
 button('open-settings').addEventListener('click', () => {
-  if (busy || (screen !== 'launcher' && screen !== 'break')) return;
-  settingsReturn = screen;
+  if (!canOpenSettings(sessionFlags())) return;
+  settingsReturn = settingsReturnFor(screen);
   setScreen('settings');
   element('settings-heading').focus();
 });
 button('close-settings').addEventListener('click', returnFromSettings);
 button('nav-progress').addEventListener('click', () => {
-  if (busy || screen === 'reader') return;
-  progressReturn = screen === 'settings' ? settingsReturn : screen === 'break' ? 'break' : 'launcher';
+  if (!canOpenProgress(sessionFlags())) return;
+  progressReturn = progressReturnFor(sessionFlags());
   setScreen('progress');
   element('progress-heading').focus();
 });
@@ -1831,8 +1833,8 @@ button('progress-back').addEventListener('click', () => {
 });
 button('dismiss-summary').addEventListener('click', () => { element('session-summary').hidden = true; });
 button('nav-library').addEventListener('click', () => {
-  if (busy || screen === 'reader') return;
-  const target = screen === 'settings' ? settingsReturn : screen === 'progress' ? progressReturn : screen;
+  if (!canGoLibrary(sessionFlags())) return;
+  const target = libraryTarget(sessionFlags());
   setScreen(target);
   element(target === 'break' ? 'resume-session' : 'workspace-title').focus();
 });
@@ -1852,7 +1854,11 @@ for (const command of windowCommands) {
     appMenu.close();
     windowMenuToggle.focus();
     if (command.dataset.command === 'shortcuts') showShortcuts();
-    else button(command.dataset.command!).click();
+    else {
+      const registered = commandById(buildCommands(), command.dataset.command!);
+      if (registered && !registered.available(sessionFlags())) return;
+      button(command.dataset.command!).click();
+    }
   });
 }
 
@@ -1885,6 +1891,7 @@ if (os !== 'browser') {
   button('window-minimize').addEventListener('click', () => runWindow(() => desktop.minimizeWindow()));
   maximize.addEventListener('click', () => runWindow(maximizeOrRestore));
   button('window-close').addEventListener('click', () => {
+    stopReadingClock();
     persist();
     runWindow(() => desktop.closeWindow());
   });
@@ -1952,7 +1959,11 @@ function contextCommands({ source, target }: ContextTarget): ContextCommand[] {
     ? ['previous-page', 'next-page', 'toggle-contents', 'toggle-find', 'reader-options', 'add-note', 'review-notes', 'take-break']
     : screen === 'break' ? ['resume-session', 'break-review-notes', 'end-from-break']
     : ['choose-file', 'open-link', 'nav-library', 'open-settings'];
+  const registry = buildCommands();
+  const flags = sessionFlags();
   for (const id of targets) {
+    const registered = commandById(registry, id);
+    if (registered && !registered.available(flags)) continue;
     const action = button(id);
     if (action.disabled || action.hidden || (screen === 'settings' && id === 'open-settings')) continue;
     const label = action.getAttribute('aria-label') || action.textContent?.trim();
@@ -2008,7 +2019,7 @@ document.addEventListener('keydown', (event) => {
     && !(event.target instanceof Element && event.target.closest('button, input, textarea, select, [role="menu"]'))) {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
-      button(event.key === 'ArrowLeft' ? 'previous-page' : 'next-page').click();
+      runCommand(buildCommands(), sessionFlags(), event.key === 'ArrowLeft' ? 'previous-page' : 'next-page');
     }
   }
   if (event.key === 'Escape' && screen === 'settings') {
@@ -2021,7 +2032,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key.toLowerCase() === 'o' && (event.ctrlKey || event.metaKey) && screen === 'launcher') {
     event.preventDefault();
-    button('choose-file').click();
+    runCommand(buildCommands(), sessionFlags(), 'choose-file');
   }
 });
 window.addEventListener('pagehide', () => { stopReadingClock(); persist(); });
@@ -2086,7 +2097,7 @@ setInterval(() => {
 
 setScreen('launcher');
 try {
-  library = loadLibrary();
+  libraryStore.setAll(loadLibrary());
   renderLibrary();
   const libraryWarning = takeLibraryWarning();
   if (libraryWarning) showError(launcherError, libraryWarning);

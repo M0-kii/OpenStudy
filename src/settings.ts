@@ -50,6 +50,25 @@ export function effectiveAccent(settings: StudySettings, systemDark: boolean): A
   return systemDark ? settings.nightAccent : settings.dayAccent;
 }
 
+export interface Presentation {
+  accent: Accent;
+  palette?: 'light' | 'dark';
+  resolvedTheme: 'light' | 'dark';
+  /** Mode-chip value to show checked: the palette base, forced system, or the stored theme. */
+  modeChecked: 'light' | 'dark' | 'system';
+}
+
+/** Single derivation of what the UI should show for a settings + system-dark pair. */
+export function presentationFor(settings: StudySettings, systemDark: boolean): Presentation {
+  const accent = effectiveAccent(settings, systemDark);
+  const palette = paletteBase(accent);
+  const resolvedTheme = palette ?? (settings.autoTheme || settings.theme === 'system'
+    ? (systemDark ? 'dark' : 'light')
+    : settings.theme);
+  const modeChecked = palette ?? (settings.autoTheme ? 'system' : settings.theme);
+  return { accent, palette, resolvedTheme, modeChecked };
+}
+
 const key = 'openstudy.settings.v1';
 const defaults: StudySettings = {
   defaultMinutes: 0,

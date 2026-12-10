@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { effectiveAccent, loadSettings, paletteBase, saveSettings } from '../src/settings.ts';
+import { effectiveAccent, loadSettings, paletteBase, presentationFor, saveSettings } from '../src/settings.ts';
 
 test('study settings persist validated values and recover from malformed storage', () => {
   const values = new Map<string, string>();
@@ -31,6 +31,15 @@ test('study settings persist validated values and recover from malformed storage
   assert.equal(effectiveAccent(changed, false), 'daylight');
   assert.equal(effectiveAccent(changed, true), 'obsidian');
   assert.equal(effectiveAccent({ ...changed, autoTheme: false }, true), 'sage');
+  assert.deepEqual(presentationFor(changed, true), {
+    accent: 'obsidian', palette: 'dark', resolvedTheme: 'dark', modeChecked: 'dark',
+  });
+  assert.deepEqual(presentationFor(changed, false), {
+    accent: 'daylight', palette: 'light', resolvedTheme: 'light', modeChecked: 'light',
+  });
+  assert.deepEqual(presentationFor({ ...changed, autoTheme: false, accent: 'sage', theme: 'system' }, true), {
+    accent: 'sage', palette: undefined, resolvedTheme: 'dark', modeChecked: 'system',
+  });
 
   assert.deepEqual(loadSettings({ getItem: () => '{bad json' }), defaults);
   assert.deepEqual(loadSettings({ getItem: () => { throw new Error('Unavailable'); } }), defaults);

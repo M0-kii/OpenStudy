@@ -1,4 +1,4 @@
-import { effectiveAccent, paletteBase, type StudySettings } from './settings';
+import { presentationFor, type StudySettings } from './settings';
 
 export interface SettingsControls {
   defaultMinutes: HTMLSelectElement;
@@ -31,12 +31,11 @@ export function applySettings(settings: StudySettings, controls: SettingsControl
   controls.defaultMinutes.value = String(settings.defaultMinutes);
   controls.timerSelect.value = String(settings.defaultMinutes);
   controls.showCountdown.checked = settings.showCountdown;
-  const accent = effectiveAccent(settings, window.matchMedia('(prefers-color-scheme: dark)').matches);
-  const palette = paletteBase(accent);
-  const base = palette ?? (settings.autoTheme ? 'system' : settings.theme);
+  const presentation = presentationFor(settings, window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const { accent } = presentation;
   for (const input of controls.themeModeInputs) {
-    input.checked = input.value === base;
-    input.disabled = Boolean(palette) || settings.autoTheme;
+    input.checked = input.value === presentation.modeChecked;
+    input.disabled = Boolean(presentation.palette) || settings.autoTheme;
   }
   for (const input of controls.themeInputs) input.checked = input.value === accent;
   controls.autoTheme.checked = settings.autoTheme;
@@ -64,4 +63,32 @@ export function applySettings(settings: StudySettings, controls: SettingsControl
 
   controls.setTheme(settings.theme);
   controls.setPreferences(settings);
+}
+
+/** Registers every settings control change as a settings patch. */
+export function bindSettingsControls(controls: SettingsControls, change: (patch: Partial<StudySettings>) => void): void {
+  controls.defaultMinutes.addEventListener('change', () => change({ defaultMinutes: Number(controls.defaultMinutes.value) }));
+  controls.showCountdown.addEventListener('change', () => change({ showCountdown: controls.showCountdown.checked }));
+  for (const input of controls.themeInputs) {
+    input.addEventListener('change', () => {
+      if (input.checked) change({ autoTheme: false, accent: input.value as StudySettings['accent'] });
+    });
+  }
+  for (const input of controls.themeModeInputs) {
+    input.addEventListener('change', () => {
+      if (input.checked) change({ theme: input.value as StudySettings['theme'] });
+    });
+  }
+  controls.autoTheme.addEventListener('change', () => change({ autoTheme: controls.autoTheme.checked }));
+  controls.dayAccent.addEventListener('change', () => change({ dayAccent: controls.dayAccent.value as StudySettings['accent'] }));
+  controls.nightAccent.addEventListener('change', () => change({ nightAccent: controls.nightAccent.value as StudySettings['accent'] }));
+  controls.paperSelect.addEventListener('change', () => change({ paper: controls.paperSelect.value as StudySettings['paper'] }));
+  controls.motionSelect.addEventListener('change', () => change({ motion: controls.motionSelect.value as StudySettings['motion'] }));
+  controls.continuousPdf.addEventListener('change', () => change({ pdfContinuous: controls.continuousPdf.checked }));
+  controls.pdfNight.addEventListener('change', () => change({ pdfNight: controls.pdfNight.checked }));
+  controls.breakMinutes.addEventListener('change', () => change({ breakMinutes: Number(controls.breakMinutes.value) }));
+  controls.longBreakEvery.addEventListener('change', () => change({ longBreakEvery: Number(controls.longBreakEvery.value) }));
+  controls.blockAppSwitching.addEventListener('change', () => change({ blockAppSwitching: controls.blockAppSwitching.checked }));
+  controls.batteryAlerts.addEventListener('change', () => change({ batteryAlerts: controls.batteryAlerts.checked }));
+  controls.batteryAlarm.addEventListener('change', () => change({ batteryAlarm: controls.batteryAlarm.checked }));
 }

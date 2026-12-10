@@ -3,19 +3,19 @@ import type Contents from 'epubjs/types/contents';
 import type { Location } from 'epubjs/types/rendition';
 import type Section from 'epubjs/types/section';
 import './readers.css';
-import { applyHighlights, highlightFromSelection, type HighlightColor, type SavedHighlight } from '../highlights.ts';
+import { applyHighlights, highlightFromSelection, type HighlightColor } from '../highlights.ts';
 import { flattenContents } from './contents';
-import { onPaperChange, paperTheme } from '../paper.ts';
 import { emptyFindResult, findGroups, findPattern, groupedMatches, indexText, matchRange, selectMatch, type GroupMatch } from './find';
-import { bounded, epubDefaults, type DocumentPreview, type EpubLayout, type EpubPosition, type FindDirection, type FindResult, type Reader, type ReaderContentsEntry, type ReaderState } from './index';
+import { bounded, epubDefaults, type DocumentPreview, type EpubLayout, type EpubPosition, type EpubReader, type FindDirection, type FindResult, type PaperTheme, type ReaderContentsEntry, type ReaderPorts, type ReaderState } from './index';
+
+const defaultPaper: PaperTheme = { background: '#fafafa', color: '#0a0a0a', link: '#0a0a0a' };
 
 const chapterPolicy = "default-src 'none'; style-src 'unsafe-inline' blob: data:; img-src blob: data:; font-src blob: data:; media-src blob: data:; base-uri 'self'; form-action 'none'";
 const activeElements = new Set(['applet', 'embed', 'fencedframe', 'foreignobject', 'frame', 'frameset', 'iframe', 'object', 'portal', 'script', 'template', 'animate', 'animatemotion', 'animatetransform', 'set']);
 const removedAttributes = new Set(['target', 'download', 'ping', 'xml:base', 'srcdoc', 'srcset']);
 const urlAttributes = new Set(['src', 'href', 'xlink:href', 'poster', 'background']);
 const absoluteUrl = /^(?:[\w+.-]+:|[\\/]{2})/;
-function chapterStyle(): string {
-  const paper = paperTheme();
+function chapterStyle(paper: PaperTheme): string {
   return `
     html, body { background: ${paper.background} !important; color: ${paper.color} !important; }
     body { font-size: var(--study-size) !important; line-height: var(--study-leading) !important; }
@@ -25,7 +25,7 @@ function chapterStyle(): string {
   `;
 }
 
-function sanitizeChapter(doc: Document) {
+function sanitizeChapter(doc: Document, paper: PaperTheme) {
   const head = doc.querySelector('head');
   if (!head) throw new Error('This EPUB chapter has no document header.');
   const base = head.querySelector('base');
@@ -59,7 +59,7 @@ function sanitizeChapter(doc: Document) {
 
   const css = doc.createElementNS(head.namespaceURI, 'style');
   css.setAttribute('data-openstudy-paper', '');
-  css.textContent = chapterStyle();
+  css.textContent = chapterStyle(paper);
   head.append(css);
 }
 
@@ -128,9 +128,11 @@ export async function openEpub(
   bytes: ArrayBuffer,
   initial: EpubPosition | undefined,
   onChange: (state: ReaderState) => void,
-  signal?: AbortSignal,
-  onHighlight?: (highlight: SavedHighlight) => void,
-): Promise<Reader> {
+  ports: ReaderPorts = {},
+): Promise<EpubReader> {
+  const { signal, onHighlight } = ports;
+  const highlights = () => ports.getHighlights?.() ?? [];
+  const paperTheme = () => ports.paper?.theme() ?? defaultPaper;
   const book = await loadBook(bytes, signal);
   const sections: Section[] = [];
   book.spine.each((section: Section) => sections.push(section));
@@ -153,7 +155,7 @@ export async function openEpub(
   const initialSize = measure();
   page.style.width = `${initialSize.width}px`;
   dimensions = initialSize;
-  book.spine.hooks.content.register(sanitizeChapter);
+  book.spine.hooks.content.register((doc: Document) => sanitizeChapter(doc, paperTheme()));
   const rendition = book.renderTo(page, {
     ...initialSize,
     spread: 'none',
@@ -161,13 +163,13 @@ export async function openEpub(
     allowScriptedContent: false,
   });
   const observer = new ResizeObserver(resize);
-  const unsubscribePaper = onPaperChange(() => {
+  const unsubscribePaper = ports.paper?.onChange(() => {
     if (closed) return;
     for (const content of rendition.getContents() as unknown as Contents[]) {
       const style = content.document.querySelector<HTMLStyleElement>('style[data-openstudy-paper]');
-      if (style) style.textContent = chapterStyle();
+      if (style) style.textContent = chapterStyle(paperTheme());
     }
-  });
+  }) ?? (() => {});
 
   function measure() {
     return {
@@ -258,7 +260,7 @@ export async function openEpub(
     }
     const current = await rendition.currentLocation() as unknown as Location;
     relocated(current);
-    if (activeContents) applyHighlights(activeContents.document.body, activeContents.window);
+    if (activeContents) applyHighlights(activeContents.document.body, activeContents.window, highlights());
   }
 
   async function setEpubLayout(changes: Partial<EpubLayout>) {
@@ -355,7 +357,7 @@ export async function openEpub(
     // Read a separate document so background search never loads or unloads a rendition's section.
     const doc = await limit(book.load(sections[group].url), 'This EPUB section could not be searched.', signal);
     if (closed || !(doc instanceof Document)) throw new Error('This EPUB section could not be searched.');
-    sanitizeChapter(doc);
+    sanitizeChapter(doc, paperTheme());
     const body = doc.querySelector('body');
     if (!body) throw new Error('This EPUB section has no readable body.');
     const text = indexText(body);
@@ -423,14 +425,12 @@ export async function openEpub(
     signal?.throwIfAborted();
     observer.observe(host);
     return {
+      kind: 'epub',
       previous: async () => { anchor = ''; await rendition.prev(); },
       next: async () => { anchor = ''; await rendition.next(); },
       goTo: async (target) => { if (target.kind === 'epub') { anchor = target.cfi; await display(target.cfi); } },
       zoom: (delta) => setEpubLayout({ fontSize: layout.fontSize + delta * 2 }),
-      fit: () => setEpubLayout(epubDefaults),
       setEpubLayout,
-      setPdfContinuous: async () => {},
-      setPdfFit: async () => {},
       contents,
       find,
       clearFind,
@@ -440,7 +440,7 @@ export async function openEpub(
         const record = highlightFromSelection(color, position, activeContents.window);
         if (!record) return;
         onHighlight?.(record);
-        applyHighlights(activeContents.document.body, activeContents.window);
+        applyHighlights(activeContents.document.body, activeContents.window, highlights());
       },
       destroy,
     };

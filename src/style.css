@@ -127,7 +127,6 @@ body:has(.reader:not([hidden])) .window-bar { display: none; }
   flex-direction: column;
   overflow: clip;
   overflow-clip-margin: 4px;
-  background-image: radial-gradient(900px 480px at 18% -10%, color-mix(in oklab, var(--accent) 6%, transparent), transparent 62%);
 }
 .launcher, .break, .settings, .progress { display: flex; flex: 1; min-width: 0; flex-direction: column; }
 .progress-body { padding: var(--space-5) var(--workspace-padding); overflow: auto; }
@@ -154,7 +153,6 @@ body:has(.reader:not([hidden])) .window-bar { display: none; }
   gap: 2px;
   padding: var(--space-3);
   border: 1px solid var(--line);
-  border-top: 2px solid var(--accent);
   border-radius: var(--radius-md);
   corner-shape: squircle;
   background: var(--surface);
@@ -240,6 +238,7 @@ body:has(.reader:not([hidden])) .window-bar { display: none; }
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   corner-shape: squircle;
+  /* Accent wash separates this hero card from the panel behind it — hierarchy, not decoration. */
   background:
     linear-gradient(135deg, color-mix(in oklab, var(--accent) 8%, transparent), transparent 55%),
     var(--surface);
@@ -682,16 +681,6 @@ html[data-theme='light'] .theme-card[data-value='rose'] { --card-accent: #9c5656
   align-items: center;
   padding: 34px 24px 62px;
   text-align: center;
-}
-.break-main::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: min(560px, 92%);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in oklab, var(--text) 7%, transparent), transparent 70%);
-  pointer-events: none;
 }
 .break-main h1 { font-size: clamp(1.7rem, 4vw, 2.25rem); line-height: 1.2; font-weight: 650; letter-spacing: -.04em; }
 .break-title { margin-top: 14px; font-weight: 600; overflow-wrap: anywhere; }

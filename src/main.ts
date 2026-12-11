@@ -578,7 +578,9 @@ function updateReading(state: ReaderState): void {
   }
   const locationStatus = element('reader-location-status');
   if (locationStatus.textContent !== view.location) locationStatus.textContent = view.location;
-  element('break-location').textContent = view.location;
+  const breakLocation = element('break-location');
+  breakLocation.textContent = view.location;
+  breakLocation.hidden = view.location === selection?.document.title;
   button('previous-page').disabled = !view.canPrevious;
   button('next-page').disabled = !view.canNext;
   element('zoom-level').textContent = view.zoomLabel;

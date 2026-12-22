@@ -7,18 +7,21 @@
   border-radius: 8px;
   corner-shape: squircle;
   background: var(--paper-bg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / .22), 0 14px 36px rgb(0 0 0 / .28);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .16), 0 10px 26px rgb(0 0 0 / .22);
   color: var(--paper-fg);
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
   font-size: calc(18px * var(--markdown-zoom, 1));
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
 
+html[data-font='sans'] .markdown-page { font-family: var(--font-sans); }
+
 .markdown-page > :first-child { margin-top: 0; }
 .markdown-page > :last-child { margin-bottom: 0; }
 .markdown-page :is(h1, h2, h3, h4, h5, h6) { margin: 1.45em 0 .48em; line-height: 1.22; }
-.markdown-page h1 { font-size: 1.9em; letter-spacing: -.04em; }
-.markdown-page h2 { font-size: 1.48em; letter-spacing: -.025em; }
+.markdown-page h1 { font-size: 1.9em; letter-spacing: -.03em; }
+.markdown-page h2 { font-size: 1.48em; letter-spacing: -.02em; }
 .markdown-page :is(h3, h4, h5, h6) { font-size: 1.18em; }
 .markdown-page :is(p, ul, ol, pre, blockquote, table) { margin-block: .85em; }
 .markdown-page :is(ol, ul) { padding-inline-start: 1.45em; }

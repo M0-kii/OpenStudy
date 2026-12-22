@@ -92,7 +92,7 @@
   text-align: center;
 }
 #reader-page::-webkit-inner-spin-button, #reader-page::-webkit-outer-spin-button { margin: 0; appearance: none; }
-#reader-progress { width: clamp(48px, 10vw, 116px); min-width: 36px; height: 30px; }
+#reader-progress { width: 100%; min-width: 0; height: 42px; }
 #reader-progress:disabled { cursor: default; }
 .reader-entry-hint {
   position: absolute;

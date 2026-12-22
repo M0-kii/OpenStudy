@@ -82,8 +82,11 @@
               <button type="button" id="reconnect-document" class="quiet-button" hidden>Locate file</button>
             </div>
             <div id="launcher-loading" class="workspace-loading" hidden>
-              <p id="launcher-loading-text" role="status">Opening document…</p>
-              <button type="button" id="cancel-online" class="quiet-button" hidden>Cancel</button>
+              <span class="loading-page" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+              <div class="loading-copy">
+                <p id="launcher-loading-text" role="status">Opening document…</p>
+                <button type="button" id="cancel-online" class="quiet-button" hidden>Cancel</button>
+              </div>
             </div>
           </div>
           <section id="session-summary" class="session-summary" role="status" hidden>
@@ -91,12 +94,18 @@
             <button type="button" id="dismiss-summary" class="icon-button" aria-label="Dismiss summary"><i class="icon" data-lucide="x" aria-hidden="true"></i></button>
           </section>
           <section id="continue-document" class="continue-document" aria-labelledby="continue-title" hidden>
-            <div class="continue-type"><i class="icon" data-lucide="file-text" aria-hidden="true"></i><span id="continue-kind"></span></div>
-            <h2 id="continue-title" dir="auto"></h2>
-            <p id="continue-location" dir="auto"></p>
-            <div class="setup-actions">
-              <button type="button" id="continue-reading" class="button button-primary">Continue reading<i class="icon" data-lucide="chevron-right" aria-hidden="true"></i></button>
-              <button type="button" id="continue-review-notes" class="quiet-button" hidden>Look up later</button>
+            <div class="continue-cover-wrap" aria-hidden="true">
+              <div class="continue-plate"></div>
+              <img id="continue-cover" class="continue-cover" data-thumb="" alt="" hidden />
+            </div>
+            <div class="continue-body">
+              <div class="continue-type"><i class="icon" data-lucide="file-text" aria-hidden="true"></i><span id="continue-kind"></span></div>
+              <h2 id="continue-title" dir="auto"></h2>
+              <p id="continue-location" dir="auto"></p>
+              <div class="setup-actions">
+                <button type="button" id="continue-reading" class="button button-primary">Continue reading<i class="icon" data-lucide="chevron-right" aria-hidden="true"></i></button>
+                <button type="button" id="continue-review-notes" class="quiet-button" hidden>Look up later</button>
+              </div>
             </div>
           </section>
           <div class="workspace-empty">
@@ -135,6 +144,11 @@
               </details>
             </div>
           </section>
+
+          <section id="recent-documents" class="recent-documents" aria-labelledby="recent-documents-title" hidden>
+            <h2 id="recent-documents-title">Library</h2>
+            <ul id="recent-grid" class="recent-grid"></ul>
+          </section>
         </section>
 
         <section id="reader-screen" class="reader" aria-label="Reading session" hidden>
@@ -157,7 +171,6 @@
                     <input id="reader-page" type="number" min="1" step="1" required inputmode="numeric" enterkeyhint="go" title="Enter a page number" />
                     <span id="reader-page-total" aria-hidden="true"></span>
                   </div>
-                  <input id="reader-progress" class="range-slider" type="range" min="1" max="1" value="1" aria-label="Scrub PDF pages" />
                 </form>
               </div>
               <div class="reader-controls">
@@ -221,6 +234,7 @@
 
           <div class="reader-bottom" role="group" aria-label="Reading navigation">
             <button type="button" id="previous-page" class="icon-button reader-edge-button" title="Previous page" aria-label="Previous page"><i class="icon" data-lucide="chevron-left" aria-hidden="true"></i></button>
+            <input id="reader-progress" class="range-slider" type="range" min="1" max="1" value="1" aria-label="Scrub PDF pages" />
             <div class="reader-bottom-right">
               <div id="reader-session-dock" class="reader-session-dock">
                 <div class="reader-session-trigger">
@@ -267,6 +281,8 @@
             <p id="break-title" class="break-title"></p>
             <p id="break-location" class="break-location"></p>
             <p id="break-clock" class="break-location" hidden></p>
+            <p id="break-session" class="break-location" hidden></p>
+            <div id="break-progress" class="break-progress" hidden><span id="break-progress-fill"></span></div>
             <div class="break-actions">
               <button type="button" id="resume-session" class="button button-primary">Resume studying</button>
               <button type="button" id="break-review-notes" class="quiet-button">Look up later</button>
@@ -361,7 +377,7 @@
                       <span class="theme-card-name">Rose</span>
                     </span>
                   </label>
-                  <p class="theme-group-label">Light palettes</p>
+                  <details class="theme-palettes"><summary>Light and dark palettes</summary><div class="theme-palette-grid"><p class="theme-group-label">Light palettes</p>
                   <label class="theme-card" data-palette="botanical">
                     <input class="visually-hidden" type="radio" name="theme-choice" value="botanical">
                     <span class="theme-card-body">
@@ -474,6 +490,8 @@
                     </span>
                   </label>
                 </div>
+                </details>
+                </div>
                 <div class="theme-schedule">
                   <label class="inline-option"><input type="checkbox" id="auto-theme" />Match system dark mode</label>
                   <label class="theme-slot"><span>Day</span><select id="day-accent" aria-label="Day palette"></select></label>
@@ -491,6 +509,16 @@
                 <option value="paper">White</option>
                 <option value="sepia">Sepia</option>
                 <option value="night">Night</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy">
+                <label for="appearance-font">Reading font</label>
+                <p id="appearance-font-help">Serif suits long-form Markdown reading.</p>
+              </div>
+              <select id="appearance-font" aria-describedby="appearance-font-help">
+                <option value="sans">Sans</option>
+                <option value="serif">Serif</option>
               </select>
             </div>
             <div class="setting-row">

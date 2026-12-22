@@ -56,6 +56,7 @@ const settingsTabs = Array.from(settingsCategories.querySelectorAll<HTMLButtonEl
 const themeInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="theme-choice"]'));
 const themeModeInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="theme-mode"]'));
 const paperSelect = element<HTMLSelectElement>('appearance-paper');
+const readerFontSelect = element<HTMLSelectElement>('appearance-font');
 const motionSelect = element<HTMLSelectElement>('appearance-motion');
 const timerSelect = element<HTMLSelectElement>('session-minutes');
 const defaultMinutes = element<HTMLSelectElement>('default-minutes');
@@ -78,6 +79,8 @@ const pdfPageJump = element<HTMLFormElement>('pdf-page-jump');
 const readerPage = element<HTMLInputElement>('reader-page');
 const readerProgress = element<HTMLInputElement>('reader-progress');
 const recentList = element('recent-list');
+const recentGrid = element('recent-grid');
+const recentDocuments = element('recent-documents');
 const pickerButtons = ['choose-file', 'choose-file-inline'].map(button);
 const openSourceToggle = button('open-source');
 const openSourceMenu = disclosure(openSourceToggle, element('open-source-menu'));
@@ -136,7 +139,7 @@ if (os === 'browser') {
 }
 
 const controls: SettingsControls = {
-  defaultMinutes, timerSelect, showCountdown, themeInputs, themeModeInputs, autoTheme, dayAccent, nightAccent, paperSelect, motionSelect,
+  defaultMinutes, timerSelect, showCountdown, themeInputs, themeModeInputs, autoTheme, dayAccent, nightAccent, paperSelect, readerFontSelect, motionSelect,
   continuousPdf, readerContinuousPdf, pdfNight, breakMinutes, longBreakEvery, blockAppSwitching, batteryAlerts, batteryAlarm, sidebarToggle, workspace,
   sidebarCollapseIcon: element('sidebar-collapse-icon'),
   sidebarExpandIcon: element('sidebar-expand-icon'),
@@ -147,6 +150,7 @@ const controls: SettingsControls = {
     if (presentation.palette) document.documentElement.dataset.palette = presentation.accent;
     else delete document.documentElement.dataset.palette;
     document.documentElement.dataset.paper = next.paper;
+    document.documentElement.dataset.font = next.readerFont;
     document.documentElement.dataset.motion = next.motion;
     document.documentElement.dataset.pdfNight = String(next.pdfNight);
     setPaper(next.paper);
@@ -276,6 +280,7 @@ function syncControls(): void {
   reconnectButton.disabled = !canChoose;
   retryOnlineButton.disabled = !canChoose;
   for (const row of recentList.querySelectorAll<HTMLButtonElement>('button')) row.disabled = !canChoose;
+  for (const card of recentGrid.querySelectorAll<HTMLButtonElement>('button')) card.disabled = !canChoose;
   button('nav-library').disabled = busy;
   button('nav-progress').disabled = busy;
   button('open-settings').disabled = busy;
@@ -314,6 +319,12 @@ function renderLibrary(): void {
     element('continue-kind').textContent = kindLabel(lastDocument.kind);
     element('continue-location').textContent = lastDocument.label ?? kindLabel(lastDocument.kind);
     button('continue-review-notes').hidden = lastDocument.notes.length === 0;
+    const cover = element<HTMLImageElement>('continue-cover');
+    cover.dataset.thumb = lastDocument.path;
+    const cached = thumbnailCache.get(lastDocument.path);
+    cover.hidden = !cached;
+    if (cached) cover.src = cached;
+    void loadThumbnail(lastDocument);
   }
 
   for (const entry of recent.slice(0, 5)) {
@@ -331,15 +342,93 @@ function renderLibrary(): void {
     const detail = document.createElement('bdi');
     detail.className = 'recent-meta';
     detail.textContent = entry.label ?? kindLabel(entry.kind);
-    row.append(title, detail);
+    const glyph = document.createElement('span');
+    glyph.className = 'recent-glyph';
+    glyph.setAttribute('aria-hidden', 'true');
+    const glyphIcon = document.createElement('i');
+    glyphIcon.className = 'icon';
+    glyphIcon.dataset.lucide = entry.kind === 'epub' ? 'book-open' : entry.kind === 'markdown' ? 'file-code' : 'file-text';
+    glyph.append(glyphIcon);
+    row.append(glyph, title, detail);
     row.addEventListener('click', () => void openRecent(entry));
     item.append(row);
     recentList.append(item);
   }
+
+  recentDocuments.hidden = recent.length === 0;
+  recentGrid.replaceChildren();
+  for (const entry of recent.slice(0, 8)) {
+    const item = document.createElement('li');
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'recent-card';
+    card.dataset.path = entry.path;
+    card.disabled = busy || activeSession();
+    if (entry.path === selection?.document.path) card.setAttribute('aria-current', 'true');
+    const thumb = document.createElement('span');
+    thumb.className = 'recent-card-thumb';
+    thumb.setAttribute('aria-hidden', 'true');
+    const img = document.createElement('img');
+    img.className = 'recent-card-img';
+    img.alt = '';
+    img.dataset.thumb = entry.path;
+    const cached = thumbnailCache.get(entry.path);
+    if (cached) {
+      img.src = cached;
+    } else {
+      img.hidden = true;
+      void loadThumbnail(entry);
+    }
+    thumb.append(img);
+    const cardTitle = document.createElement('bdi');
+    cardTitle.className = 'recent-card-title';
+    cardTitle.textContent = entry.title;
+    card.title = entry.title;
+    const meta = document.createElement('span');
+    meta.className = 'recent-card-meta';
+    meta.textContent = entry.label ? `${kindLabel(entry.kind)} · ${entry.label}` : kindLabel(entry.kind);
+    card.append(thumb, cardTitle, meta);
+    card.addEventListener('click', () => void openRecent(entry));
+    item.append(card);
+    recentGrid.append(item);
+  }
+  drawIcons();
 }
 
 function kindLabel(kind: DocumentKind): string {
   return kind === 'markdown' ? 'Markdown' : kind.toUpperCase();
+}
+
+const thumbnailCache = new Map<string, string>();
+const thumbnailAttempts = new Set<string>();
+
+function applyThumbnail(path: string, src: string): void {
+  for (const img of document.querySelectorAll<HTMLImageElement>('img[data-thumb]')) {
+    if (img.dataset.thumb !== path) continue;
+    img.src = src;
+    img.hidden = false;
+  }
+}
+
+async function loadThumbnail(entry: SavedDocument): Promise<void> {
+  if (entry.online || thumbnailAttempts.has(entry.path)) return;
+  thumbnailAttempts.add(entry.path);
+  try {
+    const bytes = await readSavedDocument(entry);
+    const cover = await previewDocument(entry.kind, bytes);
+    if (!cover.image) return;
+    thumbnailCache.set(entry.path, cover.image);
+    applyThumbnail(entry.path, cover.image);
+  } catch {
+    // The plate placeholder stays; missing covers are not an error state.
+  }
+}
+
+function forgetThumbnail(path: string): void {
+  const cached = thumbnailCache.get(path);
+  if (cached) URL.revokeObjectURL(cached);
+  thumbnailCache.delete(path);
+  thumbnailAttempts.delete(path);
 }
 
 function clearPreview(): void {
@@ -508,6 +597,7 @@ async function forgetDocument(entry: SavedDocument): Promise<void> {
   showError(launcherError);
   try {
     await desktop.forgetDocument(entry.path);
+    forgetThumbnail(entry.path);
     libraryStore.setAll(library.filter((other) => other !== entry));
     saveLibrary(library);
     if (selection?.document === entry) {
@@ -581,6 +671,7 @@ function updateReading(state: ReaderState): void {
   const breakLocation = element('break-location');
   breakLocation.textContent = view.location;
   breakLocation.hidden = view.location === selection?.document.title;
+  readerProgress.hidden = !view.showPageJump;
   button('previous-page').disabled = !view.canPrevious;
   button('next-page').disabled = !view.canNext;
   element('zoom-level').textContent = view.zoomLabel;
@@ -712,6 +803,7 @@ async function startSession(entry = selection?.document, position = entry?.posit
     missingDocument = undefined;
     retryOnlineButton.hidden = reconnectButton.hidden = true;
     batteryLevel = dismissedBatteryLevel = alarmedBatteryLevel = 0;
+    showReaderSkeleton();
     setScreen('reader');
     await desktop.setFullscreen(true, os === 'windows' && settings.blockAppSwitching);
     openingDocument = true;
@@ -763,20 +855,36 @@ async function startSession(entry = selection?.document, position = entry?.posit
   }
 }
 
+let breakStartedAt = 0;
+let breakTotalMs = 0;
+
 function updateBreakClock(): void {
   const node = element('break-clock');
+  const bar = element('break-progress');
+  const fill = element('break-progress-fill');
+  const sessionInfo = element('break-session');
+  sessionInfo.hidden = clock.sessionSeconds === 0;
+  if (clock.sessionSeconds > 0) {
+    const readMinutes = Math.floor(clock.sessionSeconds / 60);
+    sessionInfo.textContent = readMinutes >= 1 ? `${readMinutes} min read this session` : 'Under a minute read this session';
+  }
   const left = clock.breakRemaining();
   if (left === null) {
     node.hidden = true;
+    bar.hidden = true;
     return;
   }
   if (!left) {
     clock.finishBreak();
     node.textContent = 'Break over';
     element('timer-announcement').textContent = 'Break over.';
+    fill.style.width = '100%';
     return;
   }
   node.textContent = `Break ${clockLabel(left)} remaining`;
+  bar.hidden = breakTotalMs <= 0;
+  const elapsed = breakStartedAt > 0 ? Date.now() - breakStartedAt : 0;
+  fill.style.width = `${Math.min(100, Math.max(0, (elapsed / breakTotalMs) * 100))}%`;
 }
 
 async function takeBreak(): Promise<void> {
@@ -792,7 +900,9 @@ async function takeBreak(): Promise<void> {
     setScreen('break');
     if (!saved) showError(breakError, 'OpenStudy could not save your reading progress.');
     updateClock();
-    clock.startBreak(settings);
+    const breakMinutes = clock.startBreak(settings);
+    breakTotalMs = breakMinutes * 60_000;
+    breakStartedAt = breakTotalMs > 0 ? Date.now() : 0;
     updateBreakClock();
     void checkBattery();
   } catch (error) {
@@ -998,29 +1108,56 @@ function formatReading(seconds: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
+function showReaderSkeleton(): void {
+  const skeleton = document.createElement('div');
+  skeleton.className = 'reader-skeleton';
+  skeleton.setAttribute('aria-hidden', 'true');
+  const page = document.createElement('div');
+  page.className = 'reader-skeleton-page';
+  for (const width of [42, 94, 100, 96, 88, 100, 58, 92, 84]) {
+    const line = document.createElement('span');
+    line.className = 'reader-skeleton-line';
+    line.style.width = `${width}%`;
+    page.append(line);
+  }
+  skeleton.append(page);
+  viewport.replaceChildren(skeleton);
+}
+
 function renderProgress(): void {
   const days = lastDays(history);
   const max = Math.max(1, ...days.map((day) => day.seconds));
   const week = element('progress-week');
   week.replaceChildren();
-  for (const day of days) {
-    const column = document.createElement('div');
-    column.className = 'progress-day';
+  const bars = document.createElement('div');
+  bars.className = 'progress-bars';
+  const labels = document.createElement('div');
+  labels.className = 'progress-labels';
+  for (const [index, day] of days.entries()) {
+    const today = index === days.length - 1;
     const track = document.createElement('span');
     track.className = 'progress-track';
+    if (today) track.classList.add('is-today');
     const fill = document.createElement('span');
     fill.className = 'progress-fill';
     fill.style.height = `${Math.round((day.seconds / max) * 100)}%`;
     track.append(fill);
+    const column = document.createElement('div');
+    column.className = 'progress-day';
+    if (today) column.classList.add('is-today');
     const label = document.createElement('span');
     label.className = 'progress-label';
-    label.textContent = new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
+    label.textContent = today
+      ? 'Today'
+      : new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
     const value = document.createElement('span');
     value.className = 'progress-value';
     value.textContent = day.seconds ? `${Math.round(day.seconds / 60)}m` : '–';
-    column.append(track, label, value);
-    week.append(column);
+    column.append(label, value);
+    bars.append(track);
+    labels.append(column);
   }
+  week.append(bars, labels);
   element('progress-empty').hidden = days.some((day) => day.seconds > 0);
 
   const totals = new Map<string, number>();
@@ -1401,32 +1538,70 @@ function paletteCommands(): AppCommand[] {
   return availableCommands(buildCommands(), sessionFlags());
 }
 
+function paletteGroupId(command: AppCommand): string {
+  if (command.id.startsWith('recent:')) return 'recent';
+  if (command.id.startsWith('note:') || command.id.startsWith('highlight:')) return 'notes';
+  return 'actions';
+}
+
+const paletteGroups = [
+  { id: 'actions', label: 'Actions', icon: 'list', limit: 10 },
+  { id: 'recent', label: 'Recent', icon: 'file-text', limit: 6 },
+  { id: 'notes', label: 'Notes & highlights', icon: 'notebook-pen', limit: 6 },
+] as const;
+
 function renderPalette(): void {
   const query = commandQuery.value.trim().toLowerCase();
   const matches = paletteCommands().filter((command) => !query
-    || command.label.toLowerCase().includes(query) || command.hint?.toLowerCase().includes(query)).slice(0, 10);
+    || command.label.toLowerCase().includes(query) || command.hint?.toLowerCase().includes(query));
   commandResults.replaceChildren();
-  for (const command of matches) {
-    const row = document.createElement('li');
-    const option = document.createElement('button');
-    option.type = 'button';
-    option.className = 'command-result';
-    option.setAttribute('role', 'option');
+  let shown = 0;
+  for (const group of paletteGroups) {
+    const limit = !query && group.id === 'actions' ? 5 : group.limit;
+    const groupMatches = matches.filter((command) => paletteGroupId(command) === group.id).slice(0, limit);
+    if (!groupMatches.length) continue;
+    const heading = document.createElement('li');
+    heading.className = 'command-group-label';
+    heading.setAttribute('role', 'presentation');
+    const icon = document.createElement('i');
+    icon.className = 'icon';
+    icon.dataset.lucide = group.icon;
+    icon.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
-    label.textContent = command.label;
-    option.append(label);
-    if (command.hint) {
-      const hint = document.createElement('kbd');
-      hint.textContent = command.hint;
-      option.append(hint);
+    label.textContent = group.label;
+    heading.append(icon, label);
+    commandResults.append(heading);
+    for (const command of groupMatches) {
+      const row = document.createElement('li');
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'command-result';
+      option.setAttribute('role', 'option');
+      const label = document.createElement('span');
+      label.textContent = command.label;
+      option.append(label);
+      if (command.hint) {
+        const hint = document.createElement('kbd');
+        hint.textContent = command.hint;
+        option.append(hint);
+      }
+      option.addEventListener('click', () => {
+        commandPalette.close();
+        command.run();
+      });
+      row.append(option);
+      commandResults.append(row);
+      shown++;
     }
-    option.addEventListener('click', () => {
-      commandPalette.close();
-      command.run();
-    });
-    row.append(option);
-    commandResults.append(row);
   }
+  if (!shown) {
+    const empty = document.createElement('li');
+    empty.className = 'command-empty';
+    empty.textContent = 'No matching commands.';
+    commandResults.append(empty);
+    return;
+  }
+  drawIcons();
 }
 
 function openPalette(): void {

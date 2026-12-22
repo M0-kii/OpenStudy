@@ -14,7 +14,7 @@ test('study settings persist validated values and recover from malformed storage
     theme: 'dark', accent: 'ochre', paper: 'paper', motion: 'full',
     breakMinutes: 5, longBreakEvery: 4,
     blockAppSwitching: false, batteryAlerts: true, batteryAlarm: true,
-    pdfNight: false, autoTheme: false, dayAccent: 'warm', nightAccent: 'midnight',
+    pdfNight: false, autoTheme: false, dayAccent: 'warm', nightAccent: 'midnight', readerFont: 'serif',
   };
   assert.deepEqual(loadSettings(storage), defaults);
 
@@ -23,7 +23,7 @@ test('study settings persist validated values and recover from malformed storage
     theme: 'system', accent: 'sage', paper: 'sepia', motion: 'reduced',
     breakMinutes: 15, longBreakEvery: 2,
     blockAppSwitching: true, batteryAlerts: false, batteryAlarm: false,
-    pdfNight: true, autoTheme: true, dayAccent: 'daylight', nightAccent: 'obsidian',
+    pdfNight: true, autoTheme: true, dayAccent: 'daylight', nightAccent: 'obsidian', readerFont: 'sans',
   } as const;
   saveSettings(changed, storage);
   assert.deepEqual(loadSettings(storage), changed);

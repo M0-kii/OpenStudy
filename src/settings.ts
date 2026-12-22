@@ -4,6 +4,7 @@ export type Accent =
   | 'botanical' | 'warm' | 'nordic' | 'matcha' | 'daylight'
   | 'midnight' | 'forest' | 'nord' | 'obsidian' | 'violet';
 export type Paper = 'paper' | 'sepia' | 'night';
+export type ReaderFont = 'sans' | 'serif';
 export type Motion = 'full' | 'reduced';
 
 const themes: StudyTheme[] = ['dark', 'light', 'system'];
@@ -13,6 +14,7 @@ const accents: Accent[] = [
   'midnight', 'forest', 'nord', 'obsidian', 'violet',
 ];
 const papers: Paper[] = ['paper', 'sepia', 'night'];
+const readerFonts: ReaderFont[] = ['sans', 'serif'];
 const motions: Motion[] = ['full', 'reduced'];
 
 const paletteBases: Partial<Record<Accent, 'light' | 'dark'>> = {
@@ -42,6 +44,7 @@ export interface StudySettings {
   autoTheme: boolean;
   dayAccent: Accent;
   nightAccent: Accent;
+  readerFont: ReaderFont;
 }
 
 /** The accent the app is using right now; day/night pairing follows system dark mode. */
@@ -88,6 +91,7 @@ const defaults: StudySettings = {
   autoTheme: false,
   dayAccent: 'warm',
   nightAccent: 'midnight',
+  readerFont: 'serif',
 };
 const minutePresets = [0, 15, 25, 45, 60];
 const breakPresets = [0, 5, 10, 15];
@@ -95,7 +99,7 @@ const cyclePresets = [0, 2, 3, 4];
 
 export function normalizeSettings(value: unknown): StudySettings {
   if (value === null || typeof value !== 'object') return { ...defaults };
-  const { defaultMinutes, showCountdown, pdfContinuous, sidebarCollapsed, theme, accent, paper, motion, breakMinutes, longBreakEvery, blockAppSwitching, batteryAlerts, batteryAlarm, pdfNight, autoTheme, dayAccent, nightAccent } = value as Partial<StudySettings>;
+  const { defaultMinutes, showCountdown, pdfContinuous, sidebarCollapsed, theme, accent, paper, motion, breakMinutes, longBreakEvery, blockAppSwitching, batteryAlerts, batteryAlarm, pdfNight, autoTheme, dayAccent, nightAccent, readerFont } = value as Partial<StudySettings>;
   return {
     defaultMinutes: typeof defaultMinutes === 'number' && minutePresets.includes(defaultMinutes) ? defaultMinutes : defaults.defaultMinutes,
     showCountdown: typeof showCountdown === 'boolean' ? showCountdown : defaults.showCountdown,
@@ -114,6 +118,7 @@ export function normalizeSettings(value: unknown): StudySettings {
     autoTheme: autoTheme === true,
     dayAccent: accents.includes(dayAccent as Accent) ? dayAccent as Accent : defaults.dayAccent,
     nightAccent: accents.includes(nightAccent as Accent) ? nightAccent as Accent : defaults.nightAccent,
+    readerFont: readerFonts.includes(readerFont as ReaderFont) ? readerFont as ReaderFont : defaults.readerFont,
   };
 }
 

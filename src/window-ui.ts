@@ -1,5 +1,5 @@
 import {
-  createElement, createIcons, BatteryLow, ChartColumn, ChevronLeft, ChevronRight, Copy, Ellipsis, FileText, FolderOpen, Keyboard, Link2, List, LogOut, Minus,
+  createElement, createIcons, BatteryLow, BookOpen, ChartColumn, ChevronLeft, ChevronRight, Copy, Ellipsis, FileCode, FileText, FolderOpen, Keyboard, Link2, List, LogOut, Minus,
   Music, NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Play, Plus, Search, Settings2, SkipBack, SkipForward,
   SlidersHorizontal, Square, Star, X,
 } from 'lucide';
@@ -32,7 +32,7 @@ export function closeDialogAnimated(dialog: HTMLDialogElement): void {
 export function drawIcons(): void {
   createIcons({
     icons: {
-      BatteryLow, ChartColumn, ChevronLeft, ChevronRight, Copy, Ellipsis, FileText, FolderOpen, Keyboard, Link2, List, LogOut, Minus,
+      BatteryLow, BookOpen, ChartColumn, ChevronLeft, ChevronRight, Copy, Ellipsis, FileCode, FileText, FolderOpen, Keyboard, Link2, List, LogOut, Minus,
       Music, NotebookPen, PanelLeft, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Play, Plus, Search, Settings2, SkipBack, SkipForward,
       SlidersHorizontal, Square, Star, X,
     },

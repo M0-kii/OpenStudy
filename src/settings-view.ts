@@ -10,6 +10,7 @@ export interface SettingsControls {
   dayAccent: HTMLSelectElement;
   nightAccent: HTMLSelectElement;
   paperSelect: HTMLSelectElement;
+  readerFontSelect: HTMLSelectElement;
   motionSelect: HTMLSelectElement;
   continuousPdf: HTMLInputElement;
   readerContinuousPdf: HTMLInputElement;
@@ -42,6 +43,7 @@ export function applySettings(settings: StudySettings, controls: SettingsControl
   controls.dayAccent.value = settings.dayAccent;
   controls.nightAccent.value = settings.nightAccent;
   controls.paperSelect.value = settings.paper;
+  controls.readerFontSelect.value = settings.readerFont;
   controls.motionSelect.value = settings.motion;
   controls.continuousPdf.checked = settings.pdfContinuous;
   controls.readerContinuousPdf.checked = settings.pdfContinuous;
@@ -65,7 +67,7 @@ export function applySettings(settings: StudySettings, controls: SettingsControl
     controls.setTheme(settings.theme);
     controls.setPreferences(settings);
   };
-  const signature = `${presentation.accent}|${presentation.resolvedTheme}|${presentation.palette ?? ''}|${settings.paper}|${settings.pdfNight}|${settings.motion}`;
+  const signature = `${presentation.accent}|${presentation.resolvedTheme}|${presentation.palette ?? ''}|${settings.paper}|${settings.readerFont}|${settings.pdfNight}|${settings.motion}`;
   const viewTransitionDocument = document as Document & { startViewTransition?: (callback: () => void) => unknown };
   const reducedMotion = settings.motion === 'reduced'
     || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -75,6 +77,9 @@ export function applySettings(settings: StudySettings, controls: SettingsControl
     viewTransitionDocument.startViewTransition(applyPresentation);
   } else {
     applyPresentation();
+  }
+  if (presentation.palette && presentation.palette !== lastPresentationSignature.split('|')[2]) {
+    document.querySelector('details.theme-palettes')?.setAttribute('open', '');
   }
   lastPresentationSignature = signature;
 }
@@ -99,6 +104,7 @@ export function bindSettingsControls(controls: SettingsControls, change: (patch:
   controls.dayAccent.addEventListener('change', () => change({ dayAccent: controls.dayAccent.value as StudySettings['accent'] }));
   controls.nightAccent.addEventListener('change', () => change({ nightAccent: controls.nightAccent.value as StudySettings['accent'] }));
   controls.paperSelect.addEventListener('change', () => change({ paper: controls.paperSelect.value as StudySettings['paper'] }));
+  controls.readerFontSelect.addEventListener('change', () => change({ readerFont: controls.readerFontSelect.value as StudySettings['readerFont'] }));
   controls.motionSelect.addEventListener('change', () => change({ motion: controls.motionSelect.value as StudySettings['motion'] }));
   controls.continuousPdf.addEventListener('change', () => change({ pdfContinuous: controls.continuousPdf.checked }));
   controls.pdfNight.addEventListener('change', () => change({ pdfNight: controls.pdfNight.checked }));

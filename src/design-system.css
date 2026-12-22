@@ -119,7 +119,7 @@ html:root[data-theme='light'] {
 }
 
 /* Paper */
-html:root { --paper-bg: #fafafa; --paper-fg: #0a0a0a; }
+html:root { --paper-bg: #f7f3ea; --paper-fg: #1c1913; }
 html:root[data-paper='sepia'] { --paper-bg: #f4ecd8; --paper-fg: #3b3021; }
 html:root[data-paper='night'] { --paper-bg: #1b1a16; --paper-fg: #e8e3d6; }
 
